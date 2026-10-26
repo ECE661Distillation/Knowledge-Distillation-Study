@@ -16,7 +16,7 @@ Cursor 选择 File → Open Folder，打开：
 
 Mac 的文件选择窗口可以用 Command+Shift+G 粘贴这个完整路径。Cursor 支持打开已有本地目录，见 [Cursor 官方说明](https://prod.cursor.com/help/getting-started/first-project)。
 
-这个本地仓库的 feat/cifar100-week1 分支已有新增模型、训练入口和环境。直接打开它会保留这些尚未推送的提交，以及已下载的数据。当前从 GitHub 新克隆只会获得远程已有内容。
+这个本地仓库现在使用 zhonghan-dev 长期开发分支，保留新增模型、训练入口和已下载的数据。与团队最新分支规范一致，不再继续使用原 feat/cifar100-week1 分支名。
 
 Cursor 和 Codex 使用同一个文件夹。可以在 Cursor 看代码、运行命令；请让一个 AI 工具负责同一项代码修改，并在另一工具修改前检查 git status。训练开始后，保持本轮代码和配置固定。根目录 AGENTS.md 与 CONTRIBUTING.md 的协作规则继续适用。
 
@@ -26,13 +26,13 @@ Cursor 和 Codex 使用同一个文件夹。可以在 Cursor 看代码、运行�
 
 ```sh
 cd '/Users/zhonghandai/.codex/.chatgpt-projects/g-p-6a8e4b2aec088191a7e9cd537940ffb9/Knowledge-Distillation-Study'
-source .venv/bin/activate
+source .venv/bin/activate # 本次检查已验证的 Python 3.12.14 环境；团队标准 Conda 环境见 docs/environment.md
 git branch --show-current
 git status --short
 python -m scripts.run_cifar100 --config configs/cifar100/student_local_check.yaml --role student
 ```
 
-预期分支为 feat/cifar100-week1，开始前工作目录应干净。本机环境与数据已经准备好，因此这条命令不需要再次安装依赖或下载数据。MPS 为显式选择；其他机器若没有 MPS，可复制此开发配置后明确改为 cpu，而不是静默回退。
+预期分支为 zhonghan-dev，开始前工作目录应干净。本机环境与数据已经准备好，因此这条命令不需要再次安装依赖或下载数据。MPS 为显式选择；其他机器若没有 MPS，可复制此开发配置后明确改为 cpu，而不是静默回退。
 
 本轮训练 ResNet-8x4，使用真实标签与 CE，不需要教师。拟定划分为原始训练集中的 45,000 张训练、5,000 张验证；全部样本各经过一次，验证不做随机增强，测试集不参与。批大小 64，训练与划分种子均为 42。该划分与此前试跑的 manifest hash 一致。
 
