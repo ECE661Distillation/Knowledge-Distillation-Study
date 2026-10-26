@@ -14,6 +14,14 @@ Use run IDs such as `cifar100-dkd-s42-YYYYMMDDTHHMMSS`. Under outputs/<run-id>/ 
 
 The CIFAR-100 runner retains best validation model weights in best.pt and epoch-boundary optimizer/scheduler/RNG state in last.pt. Resume writes a new run directory and records its checkpoint source/hash, leaving the earlier run intact. Config, split and role must match. If a resumed run never improves, the summary points to the prior best checkpoint. Keep that origin available. A pilot checkpoint carries purpose: pilot and must never be shared as a validated research teacher.
 
+Current resume also requires identical fingerprints of the relevant training implementation and teacher files. A prior checkpoint without this fingerprint does not qualify for this runner's guarded resume. Old files remain preserved. CPU exact replay and local MPS continuation are checked separately; cross-device/version bitwise equality is not promised.
+
+Validation uses its own seeded DataLoader generator, and teacher construction preserves the student's initialization/augmentation RNG. This isolates extra evaluation and teacher loading from student randomness. It changes post-epoch RNG consumption relative to the initial scaffold; do not splice older pilot epochs into a new-version learning curve. Split indices, split seed and model definitions are unchanged.
+
+Every method keeps supervised CE. KD uses explicit ce_weight and kd_weight; DKD/component methods use explicit ce_weight, tckd_weight and nckd_weight. Distillation warmup is min(epoch/warmup_epochs, 1), with zero meaning no warmup, and never scales CE. Report raw T²-scaled terms and their coefficients. Reference templates are proposals, not permission to silently change agreed settings.
+
+Teacher manifests distinguish completed baseline jobs from brief/development checks, verify checkpoint/config consistency and record exact split/data access. A baseline source must have completed its configured training and have full shared-validation metrics. File compatibility does not guarantee teacher quality: review accuracy/curves before central experiments. See docs/compute_preflight.md for explicit CUDA selection and compute-budget boundaries.
+
 Keep datasets in data/, checkpoints in checkpoints/, logs/config snapshots in outputs/. These directories are ignored. Small reviewed CSV summaries belong in results/ using results/schema.csv. Never delete other runs.
 
 Share teacher checkpoints using a team-approved private Drive folder or equivalent outside Git. Record file URL/access instructions, SHA-256, architecture, dataset/split manifest, training config, seed, commit and validation metrics in the PR or a small manifest. Verify hash and model compatibility before reuse. No checkpoint has been uploaded by setup.

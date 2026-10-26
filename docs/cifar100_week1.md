@@ -1,5 +1,7 @@
 # CIFAR-100 first week: scope, definitions and validation
 
+This records the initial October 25 implementation scope. The shared loss definitions and references below still apply; later runner/guard/development features are documented in [compute_preflight.md](compute_preflight.md).
+
 Team proposal pp. 3-4 assigns Oct. 27-Nov. 2 to splits/configurations, hardware profiling, baselines and KD/DKD loss validation. DZH owns ResNet-32x4 teacher and ResNet-8x4 student baselines, classical KD and full DKD; Ke owns component ablations. Required experiments take priority over reduced-data extensions.
 
 ## Implemented and intentionally pending

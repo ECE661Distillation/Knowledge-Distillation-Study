@@ -224,3 +224,102 @@ def test_runner_resume_matches_uninterrupted_baseline(monkeypatch, tmp_path):
     assert actual["scheduler"] == expected["scheduler"]
     assert actual["metadata"]["epoch"] == 2
     assert json.loads((resumed / "metadata.json").read_text())["start_epoch"] == 1
+
+
+@pytest.fixture
+def small_shared_pipeline(monkeypatch, tmp_path):
+    config = load_config("configs/cifar100/baseline_pilot.yaml")
+    config["dataset"].update(root=str(tmp_path / "data"), validation_fraction=0.25)
+    config.update(device="cpu", output_directory=str(tmp_path / "outputs"))
+    config["pilot"] = {"train_batches": 1, "validation_batches": 1}
+    targets = list(range(4)) * 4
+    dataset = TensorDataset(torch.randn(16, 3, 32, 32), torch.tensor(targets))
+    manifest = split_manifest(targets, 0.25, 42)
+    monkeypatch.setattr(runner, "cifar100_training_sets", lambda *args: (
+        Subset(dataset, manifest["train_indices"]), Subset(dataset, manifest["validation_indices"]), manifest))
+
+    def factory():
+        return torch.nn.Sequential(torch.nn.Flatten(), torch.nn.Linear(3072, 100))
+
+    import src.teacher as teacher_module
+    monkeypatch.setattr(runner, "resnet8x4", factory)
+    monkeypatch.setattr(runner, "resnet32x4", factory)
+    monkeypatch.setattr(teacher_module, "resnet32x4", factory)
+    return config, tmp_path
+
+
+@pytest.mark.parametrize("method", ["kd", "dkd", "tckd", "nckd"])
+def test_distillation_runner_uses_manifest_and_records_components(small_shared_pipeline, method):
+    import copy
+    import yaml
+    from src.utils import sha256_file
+    config, directory = small_shared_pipeline
+    path = directory / "teacher.yaml"
+    path.write_text(yaml.safe_dump(config))
+    teacher_run = runner.run(path, "teacher")
+    original_sha = sha256_file(teacher_run / "best.pt")
+    student = copy.deepcopy(config)
+    student.update(teacher_checkpoint=str(teacher_run / "best.pt"),
+                   teacher_manifest=str(teacher_run / "teacher_manifest.json"),
+                   allow_unvalidated_teacher=True)
+    student["loss"] = {"name": method, "ce_weight": 1.0, "temperature": 4., "warmup_epochs": 2}
+    if method == "kd":
+        student["loss"]["kd_weight"] = 0.9
+    else:
+        student["loss"].update(tckd_weight=0. if method == "nckd" else 1.,
+                               nckd_weight=0. if method == "tckd" else 8.)
+    path = directory / "student.yaml"
+    path.write_text(yaml.safe_dump(student))
+    output = runner.run(path, "student")
+    row = json.loads((output / "metrics.jsonl").read_text())
+    assert row["distillation_warmup_factor"] == 0.5
+    assert row["loss_components"]["total"] == pytest.approx(row["loss"], rel=1e-5)
+    assert row["validation_cross_entropy"] > 0
+    metadata = json.loads((output / "metadata.json").read_text())
+    assert metadata["teacher_sha256"] == original_sha
+    assert (output / "teacher_manifest_used.json").is_file()
+    assert not metadata["is_research_result"]
+    assert sha256_file(teacher_run / "best.pt") == original_sha
+
+
+def test_development_stop_resume_and_changed_code_guard(small_shared_pipeline, monkeypatch):
+    import yaml
+    config, directory = small_shared_pipeline
+    config["purpose"] = "development"
+    config["training"]["epochs"] = 3
+    path = directory / "dev.yaml"
+    path.write_text(yaml.safe_dump(config))
+    first = runner.run(path, "student", stop_after_epoch=1)
+    summary = json.loads((first / "summary.json").read_text())
+    assert summary["status"] == "stopped_at_epoch_boundary"
+    row = json.loads((first / "metrics.jsonl").read_text())
+    assert row["training_examples"] == 12  # Development ignores the old one-batch pilot cap.
+    resumed = runner.run(path, "student", resume=first / "last.pt")
+    assert [row["epoch"] for row in map(json.loads, (resumed / "metrics.jsonl").read_text().splitlines())] == [2, 3]
+    assert json.loads((resumed / "summary.json").read_text())["status"] == "complete"
+    monkeypatch.setattr(runner, "training_code_digest", lambda: "0" * 64)
+    with pytest.raises(ValueError, match="training_code_sha256"):
+        runner.run(path, "student", resume=first / "last.pt")
+
+
+def test_distillation_resume_continues_warmup_at_the_original_epoch(small_shared_pipeline):
+    import copy
+    import yaml
+    config, directory = small_shared_pipeline
+    path = directory / "teacher.yaml"
+    path.write_text(yaml.safe_dump(config))
+    teacher_run = runner.run(path, "teacher")
+    student = copy.deepcopy(config)
+    student.update(purpose="development", teacher_checkpoint=str(teacher_run / "best.pt"),
+                   teacher_manifest=str(teacher_run / "teacher_manifest.json"),
+                   allow_unvalidated_teacher=True)
+    student["training"]["epochs"] = 3
+    student["loss"] = {"name": "dkd", "ce_weight": 1., "temperature": 4., "warmup_epochs": 3,
+                       "tckd_weight": 1., "nckd_weight": 8.}
+    path = directory / "student.yaml"
+    path.write_text(yaml.safe_dump(student))
+    first = runner.run(path, "student", stop_after_epoch=1)
+    resumed = runner.run(path, "student", resume=first / "last.pt")
+    rows = [json.loads(line) for line in (resumed / "metrics.jsonl").read_text().splitlines()]
+    assert [row["epoch"] for row in rows] == [2, 3]
+    assert [row["distillation_warmup_factor"] for row in rows] == pytest.approx([2 / 3, 1.])

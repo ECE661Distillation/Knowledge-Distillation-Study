@@ -1,9 +1,7 @@
 """Epoch-boundary training state, separate from the original smoke checkpoint API."""
-import os
 import random
-import tempfile
-from pathlib import Path
 import torch
+from src.utils import atomic_torch_save
 
 
 def save_training_state(path, model, optimizer, scheduler, generator, **metadata):
@@ -17,15 +15,7 @@ def save_training_state(path, model, optimizer, scheduler, generator, **metadata
              "scheduler": scheduler.state_dict() if scheduler is not None else None,
              "loader_generator": generator.get_state(), "rng": rng,
              "metadata": metadata}
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
-        temporary = Path(stream.name)
-    try:
-        torch.save(state, temporary)
-        os.replace(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    atomic_torch_save(state, path)
 
 
 def load_training_state(path, model, optimizer, scheduler, generator, *, expected):

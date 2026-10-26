@@ -36,6 +36,8 @@ python -m scripts.run_cifar100 --config configs/cifar100/baseline_reference.yaml
 
 To resume an interrupted baseline, use the same role/config and add `--resume outputs/<previous-run-id>/last.pt`. Each epoch uses the full agreed training/validation portions. The official test set is never used by this runner. Shared checkpoints need split hash, architecture, config, seed, commit, validation metrics and SHA-256; use the team-approved storage location outside Git.
 
-## Next phase
+## Distillation and next phase
 
-KD/DKD terms, component reporting, numerical checks and the optional frozen-teacher trainer interface are implemented. Configuration-driven KD/DKD/ablation training, warmup, final test evaluation and reduced-data experiments are not implemented yet. See [first-week scope and sources](../../docs/cifar100_week1.md) and [fair-comparison protocol](../../docs/experiment_protocol.md).
+The same runner now supports CE, KD, full DKD and component ablations with explicit warmup and raw component logging. Teacher CE jobs write teacher_manifest.json; configure both teacher_checkpoint and teacher_manifest for student distillation. Formal student runs reject pilot/development teachers. The KD/DKD reference YAMLs are provisional until seed, split and teacher paths are agreed and filled.
+
+See [compute preflight](../../docs/compute_preflight.md) for the bounded three-epoch local check, epoch-boundary stop/resume and target-CUDA smoke configuration. Final test evaluation, reduced-data experiments and a full trained teacher still remain. Ke should review shared mathematical/interfaces changes before merging.
