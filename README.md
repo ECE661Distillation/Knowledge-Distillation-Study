@@ -4,7 +4,7 @@
 
 ## 队友现在需要做什么
 
-依次完成：**获取最新 main → 创建 Conda 环境 → 验证 → 创建自己的任务分支 → 开始开发**。环境配置已通过 PR #2 合并；本 README 更新合并后即可按下面步骤操作。
+依次完成：**获取最新 main → 创建 Conda 环境 → 验证 → 创建自己的固定开发分支 → 开始开发**。环境配置已通过 PR #2 合并；本 README 更新合并后即可按下面步骤操作。
 
 ### 1. 获取项目
 
@@ -49,41 +49,48 @@ code --install-extension mhutchie.git-graph
 
 为运行 Python 安装 Microsoft 的 Python 扩展，通过 `Python: Select Interpreter` 选择 `ece661-kd` 中的 Python。
 
-### 4. 从最新 main 创建自己的分支
+### 4. 每人一个固定开发分支（只创建一次）
 
-命名统一为 **`name-content`**：名字使用 `ke`、`zhonghan`、`yanpei`，内容使用简短英文和连字符。以下分支是任务示例，不是已创建的公共实验分支。先更新 main，再只执行属于自己的那一条：
+团队只使用 **`main` + 三个固定开发分支**：
+
+- `main`：稳定、共享的版本。
+- `ke-dev`、`zhonghan-dev`、`yanpei-dev`：各自持续开发，跨任务复用。
+
+不用每做一点修改就创建分支。下面是首次创建命令；这里只说明流程，不代表这些分支已创建。先更新 main：
 ```sh
 git switch main
 git pull --ff-only origin main
 ```
+然后只执行属于自己的那一条。若本地已有分支，用 `git switch ke-dev` 切换，不要再次 `-c`；其他成员替换成自己的名字。
 
-| 成员 | 创建分支的命令 | 第一批任务与主要范围 |
+| 成员 | 首次创建命令 | 第一批任务与主要范围 |
 | --- | --- | --- |
-| ke | `git switch -c ke-cifar-resnet` | CIFAR 共享 ResNet：`src/models/resnet.py`；随后做 CIFAR-10 reverse KD |
-| zhonghan | `git switch -c zhonghan-cifar-data` | CIFAR 数据加载、固定划分和子集：`src/data/cifar.py`；随后做 CIFAR-100 基线 |
-| yanpei | `git switch -c yanpei-mnist-baseline` | MNIST 数据、MLP 监督基线：`src/data/mnist.py`、`src/models/mlp.py`、`configs/mnist/`、`experiments/mnist/` |
+| ke | `git switch -c ke-dev` | CIFAR 共享 ResNet：`src/models/resnet.py`；随后做 CIFAR-10 reverse KD |
+| zhonghan | `git switch -c zhonghan-dev` | CIFAR 数据加载、固定划分和子集：`src/data/cifar.py`；随后做 CIFAR-100 基线 |
+| yanpei | `git switch -c yanpei-dev` | MNIST 数据、MLP 监督基线：`src/data/mnist.py`、`src/models/mlp.py`、`configs/mnist/`、`experiments/mnist/` |
 
 分支继承创建时的 main。先在本地检查 `git branch --show-current`，确认位于自己的分支再改代码。`src/train.py`、`src/evaluate.py`、`src/utils.py` 和共享 loss 接口暂由 ke 主改、zhonghan review；跨范围修改先协调。CIFAR-100/DKD 仍由 ke 和 zhonghan 共同负责。
 
 ### 5. 开发、提交和交付
 
-每项任务使用一个短期分支。先查看和测试，再提交指定文件；下面的 `<file>` 和 `<your-branch>` 必须换成真实路径和分支名：
+一直在自己的开发分支上修改、commit、push。先查看和测试，再提交指定文件；下面以 ke 为例，其他成员替换成自己的分支，`<file>` 替换成实际文件：
 ```sh
 git status
 git diff
 python -m pytest -q
 git add <file>
 git commit -m "Describe this change"
-git push -u origin <your-branch>
+git push -u origin ke-dev
+# 第一次设置上游后，之后只需 git push
 ```
-`commit` 保存本地快照，`push` 上传到 GitHub。**不需要每个 commit 或每次小文档调整都开 PR**，可在同一分支累计相关修改；功能或一批连贯修改完成后再开一个 PR，写明内容和验证结果，至少一名队友 review 后合并。不要直接向 main 推实验代码。
+`commit` 保存本地快照，`push` 上传到 GitHub。**不需要每个 commit 或每次小文档调整都开 PR**，可在同一分支累计相关修改；功能或一批连贯修改完成后再开一个 PR，写明内容和验证结果，至少一名队友 review 后合并。一个 PR 可以包含多次 commit；PR 开放期间继续 push 会自动更新它，因此先完成这一阶段再开始下一阶段。不要直接向 main 推实验代码。
 
-共享模块合并后，其他成员先提交自己的修改，再在自己的分支更新：
+每次开始工作以及自己的 PR 或共享模块合并后，先提交当前修改，再留在自己的开发分支同步：
 ```sh
 git fetch origin
 git merge origin/main
 ```
-这会把最新 main 合入当前任务分支。冲突时与相关负责人核对；不要盲目接受一侧，也不要 force-push。详见 [Git 教程](docs/git_workflow.md)、[贡献规范](CONTRIBUTING.md) 和 [AI 规则](AGENTS.md)。
+这会把最新 main 合入自己的开发分支；同步后运行测试，再 `git push`。PR 合并时统一选择 **Create a merge commit**，保留开发分支，不选 Squash/Rebase，也不要点击 Delete branch；这样下个阶段可以继续用同一分支，避免重复出现历史提交。仅需同时处理独立任务时才另外开临时分支。冲突时与相关负责人核对；不要盲目接受一侧，也不要 force-push。详见 [Git 教程](docs/git_workflow.md)、[贡献规范](CONTRIBUTING.md) 和 [AI 规则](AGENTS.md)。
 
 ## 正式实验前的共同约定
 
