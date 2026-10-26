@@ -1,0 +1,226 @@
+import json
+import random
+import pytest
+import torch
+from PIL import Image
+from torch.utils.data import DataLoader, Subset, TensorDataset
+from scripts import run_cifar100 as runner
+from src.checkpoint import load_training_state, save_training_state
+from src.data.cifar100 import cifar100_training_sets, save_manifest, split_manifest
+from src.models import resnet8x4, resnet32x4
+from src.profiling import model_cost
+from src.train import train_epoch
+from src.utils import load_config, seed_everything
+
+
+@pytest.fixture(autouse=True)
+def small_cpu_thread_count():
+    previous = torch.get_num_threads()
+    torch.set_num_threads(2)
+    yield
+    torch.set_num_threads(previous)
+
+
+@pytest.mark.parametrize("factory,parameters", [
+    # Verified against MDistiller a08d46f with num_classes=100.
+    (resnet8x4, 1233540), (resnet32x4, 7433860),
+])
+def test_cifar_architecture_forward_backward(factory, parameters):
+    model = factory()
+    assert sum(p.numel() for p in model.parameters()) == parameters
+    logits = model(torch.randn(2, 3, 32, 32))
+    assert logits.shape == (2, 100)
+    torch.nn.functional.cross_entropy(logits, torch.tensor([1, 99])).backward()
+    assert all(p.grad is not None and torch.isfinite(p.grad).all() for p in model.parameters())
+    with pytest.raises(ValueError, match="32, 32"):
+        model(torch.zeros(2, 3, 224, 224))
+
+
+def test_stratified_split_is_complete_fixed_and_disjoint(tmp_path):
+    targets = list(range(100)) * 500
+    state = random.getstate()
+    manifest = split_manifest(targets, 0.1, 42)
+    assert random.getstate() == state
+    assert manifest == split_manifest(targets, 0.1, 42)
+    assert manifest["sha256"] != split_manifest(targets, 0.1, 43)["sha256"]
+    training, validation = set(manifest["train_indices"]), set(manifest["validation_indices"])
+    assert not training & validation
+    assert training | validation == set(range(50000))
+    assert len(training) == 45000 and len(validation) == 5000
+    for label in range(100):
+        assert sum(targets[i] == label for i in validation) == 50
+    path = tmp_path / "split.json"
+    save_manifest(path, manifest)
+    save_manifest(path, manifest)
+    with pytest.raises(ValueError, match="Existing split differs"):
+        save_manifest(path, split_manifest(targets, 0.2, 42))
+
+
+@pytest.mark.parametrize("fraction", [None, 0, 1, -0.1, float("nan")])
+def test_invalid_splits_are_rejected(fraction):
+    with pytest.raises(ValueError):
+        split_manifest([0] * 10, fraction, 42)
+
+
+def test_validation_transform_and_no_test_set_access(monkeypatch, tmp_path):
+    from torchvision import datasets
+    calls = []
+
+    class FakeCIFAR:
+        def __init__(self, root, train, download, transform):
+            calls.append((train, download))
+            self.targets = list(range(3)) * 10
+            self.transform = transform
+
+        def __len__(self):
+            return len(self.targets)
+
+        def __getitem__(self, index):
+            return self.transform(Image.new("RGB", (32, 32), (index, 20, 30))), self.targets[index]
+
+    monkeypatch.setattr(datasets, "CIFAR100", FakeCIFAR)
+    training, validation, manifest = cifar100_training_sets(tmp_path, 0.2, 42)
+    assert calls == [(True, False)]
+    assert len(training) == 24 and len(validation) == 6
+    assert len(training.dataset.transform.transforms) == 4
+    assert len(validation.dataset.transform.transforms) == 2
+    assert torch.equal(validation[0][0], validation[0][0])
+    assert manifest["source"] == "official_training_set"
+
+
+def test_training_checkpoint_replays_next_epoch_and_guards_split(tmp_path):
+    seed_everything(123)
+    data = TensorDataset(torch.arange(60).float().reshape(15, 4) / 60,
+                         torch.arange(15) % 3)
+    model = torch.nn.Sequential(torch.nn.Linear(4, 3), torch.nn.Dropout(0.2))
+    optimizer = torch.optim.SGD(model.parameters(), lr=0.1, momentum=0.9)
+    scheduler = torch.optim.lr_scheduler.MultiStepLR(optimizer, milestones=[1], gamma=0.1)
+    generator = torch.Generator().manual_seed(123)
+    loader = DataLoader(data, batch_size=5, shuffle=True, generator=generator)
+    loss_fn = torch.nn.CrossEntropyLoss()
+    train_epoch(model, loader, optimizer, loss_fn)
+    scheduler.step()
+    path = tmp_path / "last.pt"
+    identity = {"split_sha256": "same-split", "role": "student", "config": {"epochs": 2}}
+    save_training_state(path, model, optimizer, scheduler, generator, **identity, epoch=1)
+    expected_loss = train_epoch(model, loader, optimizer, loss_fn)
+    expected_parameters = [p.detach().clone() for p in model.parameters()]
+    expected_random = (random.random(), torch.rand(1))
+    restored = torch.nn.Sequential(torch.nn.Linear(4, 3), torch.nn.Dropout(0.2))
+    restored_optimizer = torch.optim.SGD(restored.parameters(), lr=0.1, momentum=0.9)
+    restored_scheduler = torch.optim.lr_scheduler.MultiStepLR(restored_optimizer, [1], gamma=0.1)
+    restored_generator = torch.Generator()
+    with pytest.raises(ValueError, match="split_sha256"):
+        load_training_state(path, restored, restored_optimizer, restored_scheduler,
+                            restored_generator, expected={"split_sha256": "wrong-split"})
+    metadata = load_training_state(path, restored, restored_optimizer, restored_scheduler,
+                                   restored_generator, expected=identity)
+    assert metadata["epoch"] == 1
+    restored_loader = DataLoader(data, batch_size=5, shuffle=True, generator=restored_generator)
+    actual_loss = train_epoch(restored, restored_loader, restored_optimizer, loss_fn)
+    assert actual_loss == expected_loss
+    assert restored_scheduler.state_dict() == scheduler.state_dict()
+    for actual, expected in zip(restored.parameters(), expected_parameters):
+        assert torch.equal(actual, expected)
+    assert random.random() == expected_random[0]
+    assert torch.equal(torch.rand(1), expected_random[1])
+
+
+def test_pilot_records_provenance_and_stays_bounded(monkeypatch, tmp_path):
+    config = load_config("configs/cifar100/baseline_pilot.yaml")
+    config["dataset"]["root"] = str(tmp_path / "data")
+    config["output_directory"] = str(tmp_path / "outputs")
+    config["device"] = "cpu"
+    config["pilot"] = {"train_batches": 1, "validation_batches": 1}
+    import yaml
+    path = tmp_path / "pilot.yaml"
+    path.write_text(yaml.safe_dump(config))
+    targets = list(range(4)) * 4
+    data = TensorDataset(torch.randn(16, 3, 32, 32), torch.tensor(targets))
+    manifest = split_manifest(targets, 0.25, 42)
+
+    def fake_sets(*args):
+        assert args[-1] is False
+        return (Subset(data, manifest["train_indices"]),
+                Subset(data, manifest["validation_indices"]), manifest)
+
+    monkeypatch.setattr(runner, "cifar100_training_sets", fake_sets)
+    monkeypatch.setattr(runner, "resnet8x4", lambda: torch.nn.Sequential(
+        torch.nn.Flatten(), torch.nn.Linear(3072, 100)))
+    output = runner.run(path, "student")
+    metadata = json.loads((output / "metadata.json").read_text())
+    assert not metadata["is_research_result"] and not metadata["test_set_used"]
+    assert metadata["split_sha256"] == manifest["sha256"]
+    row = json.loads((output / "metrics.jsonl").read_text())
+    assert row["training_examples"] == 4 and row["validation_examples"] == 4
+    assert (output / "best.pt").is_file() and (output / "last.pt").is_file()
+    assert (output / "environment.txt").is_file()
+
+
+def test_reference_config_cannot_accidentally_launch_full_training():
+    config = load_config("configs/cifar100/baseline_reference.yaml")
+    with pytest.raises(ValueError, match="seed"):
+        runner.validate_config(config)
+    config["seed"] = config["dataset"]["split_seed"] = 42
+    config["dataset"]["validation_fraction"] = 0.1
+    with pytest.raises(ValueError, match="Agree baseline settings"):
+        runner.validate_config(config)
+    config["status"] = "agreed"
+    runner.validate_config(config)
+
+
+def test_flop_convention_and_model_modes_are_preserved():
+    model = torch.nn.Sequential(torch.nn.Conv2d(3, 2, 3), torch.nn.Flatten(),
+                                torch.nn.Linear(1800, 5))
+    model.train()
+    model[0].eval()
+    cost = model_cost(model)
+    assert cost["parameters"] == 9061
+    assert cost["conv_linear_macs"] == 57600  # 2*30*30*(3*3*3) + 1800*5
+    assert cost["conv_linear_flops"] == 115200
+    assert model.training and not model[0].training
+    assert all(not module._forward_hooks for module in model.modules())
+
+
+def test_runner_resume_matches_uninterrupted_baseline(monkeypatch, tmp_path):
+    import yaml
+    config = load_config("configs/cifar100/baseline_pilot.yaml")
+    config.update(status="agreed", purpose="baseline", device="cpu",
+                  output_directory=str(tmp_path / "outputs"))
+    config["dataset"]["root"] = str(tmp_path / "data")
+    config["training"]["epochs"] = 2
+    config["training"]["optimizer"]["momentum"] = 0.9
+    config["training"]["scheduler"] = {"name": "multistep", "milestones": [1], "gamma": 0.1}
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(config))
+    targets = list(range(4)) * 4
+    data = TensorDataset(torch.randn(16, 3, 32, 32), torch.tensor(targets))
+    manifest = split_manifest(targets, 0.25, 42)
+    monkeypatch.setattr(runner, "cifar100_training_sets", lambda *args: (
+        Subset(data, manifest["train_indices"]), Subset(data, manifest["validation_indices"]), manifest))
+    monkeypatch.setattr(runner, "resnet8x4", lambda: torch.nn.Sequential(
+        torch.nn.Flatten(), torch.nn.Linear(3072, 100), torch.nn.Dropout(0.1)))
+    expected_run = runner.run(path, "student")
+    original_train = runner.train_epoch
+    calls = 0
+
+    def interrupt_on_second_epoch(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise RuntimeError("Simulated interruption")
+        return original_train(*args, **kwargs)
+
+    monkeypatch.setattr(runner, "train_epoch", interrupt_on_second_epoch)
+    with pytest.raises(RuntimeError, match="Simulated interruption"):
+        runner.run(path, "student")
+    interrupted = next(p for p in (tmp_path / "outputs").iterdir() if p != expected_run)
+    monkeypatch.setattr(runner, "train_epoch", original_train)
+    resumed = runner.run(path, "student", resume=interrupted / "last.pt")
+    expected = torch.load(expected_run / "last.pt", weights_only=True)
+    actual = torch.load(resumed / "last.pt", weights_only=True)
+    for name in expected["model"]:
+        assert torch.equal(actual["model"][name], expected["model"][name])
+    assert actual["scheduler"] == expected["scheduler"]
+    assert actual["metadata"]["epoch"] == 2
+    assert json.loads((resumed / "metadata.json").read_text())["start_epoch"] == 1

@@ -1,0 +1,25 @@
+# Proposed reference schedule from MDistiller res32x4_res8x4.yaml, not agreed settings.
+# Fill null fields, review every setting with Ke, then set status: agreed before a real run.
+# Reserving validation from training differs from the upstream evaluation protocol.
+status: provisional
+purpose: baseline
+seed: null
+device: auto
+cpu_threads: 2
+dataset:
+  name: cifar100
+  root: data
+  student_fraction: 1.0
+  teacher_fraction: 1.0
+  validation_fraction: null
+  split_seed: null
+model:
+  teacher: resnet32x4
+  student: resnet8x4
+training:
+  batch_size: 64
+  epochs: 240
+  optimizer: {name: sgd, learning_rate: 0.05, weight_decay: 0.0005, momentum: 0.9}
+  scheduler: {name: multistep, milestones: [150, 180, 210], gamma: 0.1}
+loss: {name: ce}
+output_directory: outputs
