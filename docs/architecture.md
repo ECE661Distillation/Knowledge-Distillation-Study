@@ -14,6 +14,7 @@ Implemented interfaces:
 - `kd_loss(student, teacher, temperature)`: T²-scaled teacher-to-student KL, batch mean, no CE. Teacher logits are detached.
 - `dkd_components(student, teacher, targets, temperature, reduction="mean")`: independently normalized target-vs-rest and non-target terms; `reduction="none"` supports per-example decomposition checks. `dkd_loss(..., alpha=..., beta=..., temperature=...)` explicitly combines them. No implicit CE, coefficient defaults or warmup.
 - `model_cost(model)`: single CIFAR input; counts Conv2d/Linear MACs and reports 2 FLOPs/MAC, excluding bias/BN/ReLU/pooling. Preserves training flags and removes hooks.
+- `scripts/profile_cifar100.py`: bounded synthetic SGD timing at a selected batch size, after warmup; fresh JSON output with device and cost conventions. No dataset download or accuracy claims.
 - `scripts/run_cifar100.py`: CE baseline assembly only, using the shared trainer/evaluator. Saves config, split, dependency versions, code commit/dirty status, timings, memory, metrics, best model and resumable last state. Pilot mode is bounded and labeled separately.
 
 Next: agree the CIFAR-100 real-run settings and validated teacher manifest with Ke; add explicit CE/KD/DKD coefficients and warmup in a distillation runner; then connect Ke's component ablations to the same pipeline. Final test-set evaluation and reduced-data subset manifests are still future work. Keep MNIST and CIFAR-10 work in their owners' branches. See [first-week mathematical conventions and references](cifar100_week1.md).
