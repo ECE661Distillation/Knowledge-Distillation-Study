@@ -32,14 +32,16 @@ The smoke test uses synthetic CPU data, performs training/evaluation and a tempo
 
 上表是初始协调分工；CIFAR-100 配置与 DKD 实验仍由 Ke 和 DZH 共同协商。共享模块实现后先合并，再让实验分支同步，避免复制训练循环。每个功能 PR 应包含对应测试；先跑通监督基线，再加 KD，之后做 DKD 消融，最后做 50% 数据扩展。
 
+分支统一命名为 `Name-content`（使用连字符），例如 `Ke-cifar-resnet`、`DZH-cifar-data`、`YYP-mnist-baseline`。每项任务建一个短期分支。
+
 ### 开分支与同步
 
 先保存当前工作；不要用下面的流程丢弃本地修改。在环境 PR 合并后运行：
 ```sh
 git switch main
 git pull --ff-only origin main
-git switch -c feat/mnist-baseline
-# Ke 可使用 feat/cifar-resnet；DZH 可使用 feat/cifar-data
+git switch -c YYP-mnist-baseline
+# Ke 可使用 Ke-cifar-resnet；DZH 可使用 DZH-cifar-data
 ```
 已有实验分支需要接收共享模块更新时，先提交自己的修改，再执行：
 ```sh

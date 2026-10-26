@@ -1,6 +1,6 @@
 # Contributing
 
-Start short-lived branches from current main; examples: `feat/mnist-baseline`, `feat/reverse-kd`, `feat/tckd-loss`, `feat/dkd-loss`, `fix/training-loop`, `docs/experiment-protocol`. Commit regularly, push your branch, open a PR and request at least one teammate review. Tests must pass before merging. No direct experimental pushes to main. See docs/git_workflow.md for commands.
+Start short-lived branches from current main using `Name-content` (hyphens), with team prefixes Ke, DZH or YYP; examples: `YYP-mnist-baseline`, `Ke-reverse-kd`, `Ke-tckd-loss`, `DZH-dkd-loss`, `Ke-training-loop-fix`, `DZH-experiment-protocol`. Commit regularly, push your branch, open a PR and request at least one teammate review. Tests must pass before merging. No direct experimental pushes to main. See docs/git_workflow.md for commands.
 
 ## Ownership
 YYP leads experiments/mnist. Ke leads experiments/reverse_kd and CIFAR-100 component ablations. DZH leads CIFAR-100 baselines, classical KD and full DKD. Ke + DZH coordinate experiments/dkd; reduced_data is shared. Shared src and configs changes need affected owners' review; ownership is a coordination convention, not an access restriction.
