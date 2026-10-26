@@ -3,17 +3,19 @@
 Team: Ke Ning, Zhonghan Dai (DZH), Yanpei Yu (YYP).
 Study classical KD and DKD through MNIST, reverse KD on CIFAR-10, component ablations on CIFAR-100, and reduced student data.
 
-## Quick start (Mac / Linux)
-Use Python 3.11. See the [official PyTorch installation guide](https://pytorch.org/get-started/locally/) and [MPS availability guide](https://docs.pytorch.org/docs/stable/notes/mps.html) for platform requirements. Install it first if `python3.11` is unavailable.
+## Quick start (Apple Silicon Mac, macOS 14+)
+The team uses Conda environment `ece661-kd`. Install Conda/Miniforge first if needed. From the repository root:
 ```sh
-python3.11 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
+conda env create -f environment.yml
+conda activate ece661-kd
 python -m scripts.check_environment
+python -m pip check
 python -m pytest -q
 python -m scripts.smoke
 ```
-The smoke test uses synthetic CPU data, performs training/evaluation and a temporary checkpoint round trip, and downloads nothing. Run commands from the repository root. Dependency ranges are compatibility bounds, not a reproducibility lock: record `pip freeze` with each real run. Tests currently need only torch, PyYAML and pytest; torchvision supports future datasets.
+Python 3.11.15 and pip are pinned in `environment.yml`; all Python package versions, including transitive dependencies, are pinned in `requirements.txt`. See [environment maintenance](docs/environment.md) for updates and platform limits. Do not activate the old `.venv` at the same time.
+
+The smoke test uses synthetic CPU data, performs training/evaluation and a temporary checkpoint round trip, and downloads nothing. Run commands from the repository root. CPU is supported; MPS is optional.
 
 ## Layout and status
 - `src/`: shared MLP, training, evaluation, configuration and checkpoint utilities; `data/` and `losses/` are future implementations.
