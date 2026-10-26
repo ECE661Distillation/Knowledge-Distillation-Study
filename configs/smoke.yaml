@@ -1,0 +1,6 @@
+seed: 42
+learning_rate: 0.01
+model:
+  input_dim: 4
+  hidden_dim: 8
+  num_classes: 3
