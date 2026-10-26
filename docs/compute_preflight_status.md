@@ -1,6 +1,23 @@
 # 本地训练与算力预检记录 — 2026-10-26
 
-结论：本轮本地检查通过，可以提交团队审阅。尚不代表正式基线完成，也不代表 CUDA/TPU 已验证。没有调用大模型 API，没有申请远程 GPU/TPU。
+结论：本轮本地检查和后续统一环境补验均通过，PR #4 等待团队审阅。尚不代表正式基线完成，也不代表 CUDA/TPU 已验证。没有调用大模型 API，没有申请远程 GPU/TPU。
+
+## 团队 Python 3.11 环境补验
+
+根据团队要求，单独按 environment.yml 创建 ece661-kd，保留原 .venv 和全部旧训练结果。Python 3.11.15、pip 26.0.1、全部 requirements.txt 版本及 17 个原生 Conda 包均与仓库配置/lock 一致。没有为通过检查而调整依赖规格或训练逻辑。
+
+| 检查 | 结果 |
+| --- | --- |
+| scripts.check_environment | 全部版本一致；MPS 可用、CUDA 不可用 |
+| pip check | 无依赖冲突 |
+| pytest | 72 项通过，12.31 秒，CPU |
+| scripts.smoke | CPU 合成训练、评估、检查点往返通过 |
+| 真实 CIFAR-100 / MPS | 教师 CE、学生 CE、KD、DKD 各 3 个训练批次与 3 个验证批次通过（各 12 张图片） |
+| 学生权重重载 | 小批量验证指标与保存前一致 |
+
+本次真实数据检查使用已有数据和明确标记的 pilot 教师，不支持蒸馏效果或教师质量结论。未重新运行下面的三轮趋势实验；该历史记录仍属于 Python 3.12.14。补验使用干净提交 f95de7a，训练代码指纹仍为下文的同一值。详细版本、运行 ID、SHA 和指标见[补验摘要](../results/team_environment_recheck_20261026.json)。
+
+环境复验已完成；共享模型、数据划分与损失定义的队友 review 仍待完成。PR #4 尚未合并。
 
 ## 实际运行结果
 
@@ -32,7 +49,7 @@ Apple M2 / 8 GiB / macOS 15.2，Python 3.12.14、PyTorch 2.14.1、torchvision 0.
 
 ## 环境与协议说明
 
-保留队友刚合入的 environment.yml、requirements.txt、AGENTS.md 和长期分支规范。团队标准是 Python 3.11.15 Conda 环境；本机本轮使用已有 Python 3.12.14 环境。相对团队 pins，networkx 为 3.7（团队 3.6.1）、numpy 为 2.5.4（团队 2.4.6）、未安装 wheel。这不等于已经验证团队 Conda 环境。需要在该环境及最终算力环境中重新执行验证，不能把本轮 pip check 当作版本一致性检查。
+保留队友合入的 environment.yml、requirements.txt、AGENTS.md 和长期分支规范。最初三轮检查使用已有 Python 3.12.14 环境：相对团队 pins，networkx 为 3.7（团队 3.6.1）、numpy 为 2.5.4（团队 2.4.6）、未安装 wheel。这些差异保留在原始结果中。后续 Python 3.11.15 团队环境已完成上文补验并精确匹配版本；最终算力环境仍需单独验证，不能用 pip check 代替版本一致性检查。
 
 这轮没有更改既有划分、训练种子或教师/学生数据权限。验证新增单独的 generator，避免消耗训练增强 RNG；这是明确的 RNG 隔离改动。原 evaluate 返回值保留 accuracy/examples，新增 cross_entropy。train_epoch 保留原监督调用，新增可选 teacher 参数；共享训练/评估/工具修改用于实现蒸馏、异常值拦截和可靠保存，需 Ke 审阅后合入。
 
@@ -64,10 +81,11 @@ KD/DKD 的参考系数和 warmup 都是 provisional；研究模板保留需共�
 | docs/cifar100_week1.md、cifar100_week1_status.md | 第一周范围、来源与早期验证记录 |
 | docs/dzh_local_training.md | Cursor 打开已有仓库的方法；同步新分支名及环境说明 |
 | docs/compute_preflight.md、compute_preflight_status.md | 检查方法、付费前条件和本轮实际证据 |
-| results/cifar100_week1_checks.json、compute_preflight_20261026.json | 小型历史证据及本轮结果摘要 |
+| docs/environment.md | 保留统一环境规范并追加本轮复验记录 |
+| results/cifar100_week1_checks.json、compute_preflight_20261026.json、team_environment_recheck_20261026.json | 小型历史证据、三轮检查和统一环境补验摘要 |
 
 ## 下一步
 
-先请队友 review 本阶段 PR，尤其共享 ResNet/训练接口、划分与目标定义。确认正式配置与种子集合、完成团队环境复验后，训练和验证合格的完整 CE 教师/学生，再做匹配预算的 KD/DKD 与分量比较。
+先请队友 review 本阶段 PR，尤其共享 ResNet/训练接口、划分与目标定义。审阅并获准合并后，三人分别将 origin/main 合入自己的开发分支，在各自机器验证统一环境，形成共同实验起点。确认正式配置与种子集合后，再训练和验证合格的完整 CE 教师/学生，随后做匹配预算的 KD/DKD 与分量比较。
 
 若选择付费算力，先确定单张 CUDA GPU、实际价格、预算上限、持久化输出和停机方式，再由用户确认。获准后先在目标机器执行小批量 smoke、检查点重载/恢复和所选蒸馏方法预检，再安排完整训练。当前入口为单设备，不含混合精度/分布式实现；TPU 仍未支持。正式多种子比较、官方测试集评估和减少学生数据实验均未开始。

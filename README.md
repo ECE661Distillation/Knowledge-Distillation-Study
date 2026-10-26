@@ -37,7 +37,7 @@ python -m pip check
 python -m pytest -q
 python -m scripts.smoke
 ```
-预期：版本一致、无依赖冲突、全部 pytest 通过，最后输出 loss/accuracy。Smoke test 使用合成 CPU 数据，验证训练、评估和检查点保存/加载，不下载数据集。将芯片、macOS、Python/PyTorch 版本和验证结果发到团队现有沟通渠道；报错时附上原始错误。ke 已验证团队 Conda 环境；zhonghan 的 CIFAR-100 检查使用 Python 3.12.14、PyTorch 2.14.1 的已有本地环境，详见[检查报告](docs/compute_preflight_status.md)。各自机器仍需执行上述验证。
+预期：版本一致、无依赖冲突、全部 pytest 通过，最后输出 loss/accuracy。Smoke test 使用合成 CPU 数据，验证训练、评估和检查点保存/加载，不下载数据集。将芯片、macOS、Python/PyTorch 版本和验证结果发到团队现有沟通渠道；报错时附上原始错误。ke 已验证基础设施的团队 Conda 环境；zhonghan 已在同一 Python 3.11.15 环境完成 72 项测试、CPU smoke 和真实 CIFAR-100 的 MPS CE/KD/DKD 小批量补验，详见[检查报告](docs/compute_preflight_status.md)。此前三轮学习趋势检查仍记录为 Python 3.12.14 运行。各自机器仍需执行上述验证。
 
 ### 3. 配置 VS Code
 

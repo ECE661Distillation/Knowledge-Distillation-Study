@@ -2,6 +2,8 @@
 
 The checks below run ordinary PyTorch code. They do not provision cloud resources or call a large-model API. Paid API calls and GPU/TPU allocations still require the user's explicit confirmation of the resource and budget. Current work uses local CPU/MPS only.
 
+Use the shared ece661-kd Conda environment described in [environment.md](environment.md), then run `python -m scripts.check_environment` before these commands. The Python 3.11.15 recheck passed the pinned environment check, all 72 tests, synthetic smoke and bounded real CIFAR-100 CE/KD/DKD MPS probes; see [actual evidence](compute_preflight_status.md). Earlier three-epoch learning-trend results retain their original Python 3.12.14 provenance.
+
 ## Numerical and checkpoint guards
 
 Each training batch checks scalar loss before backward, and student gradient norm before optimizer.step. NaN/Inf or no student gradients stops the job immediately. Finite gradients are not clipped (the norm check uses an infinite clipping bound). Validation records raw CE and rejects non-finite loss. Best and last checkpoints use atomic replacement, so a failed write does not replace the previous complete file.

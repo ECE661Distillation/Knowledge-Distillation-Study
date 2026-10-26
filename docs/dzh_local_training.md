@@ -1,6 +1,6 @@
 # DZH：Cursor 本地运行方案
 
-后续更新：下面的一轮开发检查已完成。新的三轮趋势检查、蒸馏入口和云端算力前检查见 [compute_preflight.md](compute_preflight.md)；本文件保留 Cursor 打开和首次运行的方法。
+后续更新：下面的一轮开发检查已完成。新的三轮趋势检查、蒸馏入口和云端算力前检查见 [compute_preflight.md](compute_preflight.md)；团队 Python 3.11.15 环境也已通过补验，见[实际记录](compute_preflight_status.md)。本文件保留 Cursor 打开和首次运行的方法，当前运行使用团队 Conda 环境。
 
 选择：直接用 Cursor 打开本机已有仓库，先运行学生网络的 1 个完整训练轮次；检查后再安排 240 轮正式学生基线，随后训练共享教师。学生单次完整基线的当前粗估耗时约 3.9 小时，教师约 15.3 小时；先用学生检查流程能减少排错成本。
 
@@ -26,13 +26,14 @@ Cursor 和 Codex 使用同一个文件夹。可以在 Cursor 看代码、运行�
 
 ```sh
 cd '/Users/zhonghandai/.codex/.chatgpt-projects/g-p-6a8e4b2aec088191a7e9cd537940ffb9/Knowledge-Distillation-Study'
-source .venv/bin/activate # 本次检查已验证的 Python 3.12.14 环境；团队标准 Conda 环境见 docs/environment.md
+conda activate ece661-kd
+python -m scripts.check_environment
 git branch --show-current
 git status --short
 python -m scripts.run_cifar100 --config configs/cifar100/student_local_check.yaml --role student
 ```
 
-预期分支为 zhonghan-dev，开始前工作目录应干净。本机环境与数据已经准备好，因此这条命令不需要再次安装依赖或下载数据。MPS 为显式选择；其他机器若没有 MPS，可复制此开发配置后明确改为 cpu，而不是静默回退。
+预期分支为 zhonghan-dev，开始前工作目录应干净。本机环境与数据已经准备好，因此这条命令不需要再次安装依赖或下载数据。在 Cursor 的 Python: Select Interpreter 中选择 ece661-kd；旧 .venv 保留用于历史结果，不作为当前默认环境。MPS 为显式选择；其他机器若没有 MPS，可复制此开发配置后明确改为 cpu，而不是静默回退。
 
 本轮训练 ResNet-8x4，使用真实标签与 CE，不需要教师。拟定划分为原始训练集中的 45,000 张训练、5,000 张验证；全部样本各经过一次，验证不做随机增强，测试集不参与。批大小 64，训练与划分种子均为 42。该划分与此前试跑的 manifest hash 一致。
 

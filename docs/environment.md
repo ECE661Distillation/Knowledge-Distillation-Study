@@ -25,3 +25,5 @@ The shared package set is validated on Apple Silicon macOS 14 or newer (arm64). 
 No datasets, experiment settings or existing environments are changed by creating this environment.
 
 Validation on 2026-10-26: Conda creation succeeded, package pins matched, pip check passed, 3 pytest tests passed, and synthetic smoke/checkpoint round trip passed. MPS was available; training verification ran on CPU.
+
+CIFAR-100 follow-up on 2026-10-26: Zhonghan created ece661-kd from this environment.yml. Python 3.11.15, all Python package pins and all 17 native Conda archives matched the committed specifications. The environment check, pip check, all 72 CPU tests and synthetic smoke passed. Bounded real-data teacher/student CE, KD and DKD runs also passed on local MPS, with student checkpoint reload verification. No environment specifications or training code were changed for this recheck. See [the report](compute_preflight_status.md) and [small evidence summary](../results/team_environment_recheck_20261026.json). Team review is still required before merging PR #4.
