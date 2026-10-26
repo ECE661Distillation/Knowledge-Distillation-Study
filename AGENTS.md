@@ -1,0 +1,9 @@
+# Coding agent instructions
+
+Inspect repository structure, relevant code and git status before editing. Identify intended files before broad changes. Preserve existing work and make the smallest useful changes; justify any unrelated refactoring.
+
+Do not silently change shared signatures. Avoid other members' experiment files unless necessary and explicitly justified. Follow ownership in CONTRIBUTING.md. Never delete results or checkpoints.
+
+Explicitly disclose changes to splits, seeds, metrics, configs and teacher/student data access. Check intended KD/DKD mathematical definitions before changing objectives; do not infer coefficient conventions. Do not present placeholders as implemented features.
+
+Run relevant tests, inspect the diff and summarize every modified file. Never force-push, reset shared branches, bypass protections or merge main without explicit authorization. Never commit secrets, credentials, datasets, generated logs or large checkpoints. Use feature branches and reviewed PRs.

@@ -1,0 +1,29 @@
+# Design template only; research runner not implemented. null values require team agreement.
+status: provisional
+seed: 42
+device: cpu
+dataset:
+  name: cifar10
+  root: data
+  student_fraction: 1.0
+  teacher_fraction: 1.0
+  validation_fraction: null
+  split_seed: 42
+  subset_seed: 42
+model:
+  teacher: resnet20
+  student: resnet56
+teacher_checkpoint: null
+training:
+  batch_size: null
+  epochs: null
+  optimizer: {name: null, learning_rate: null, weight_decay: null}
+  scheduler: {name: null, parameters: {}}
+loss:
+  name: null # ce, kd, tckd, nckd, dkd
+  temperature: null
+  ce_weight: null
+  kd_weight: null
+  tckd_weight: null
+  nckd_weight: null
+output_directory: outputs
