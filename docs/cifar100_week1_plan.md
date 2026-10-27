@@ -9,11 +9,24 @@
 | 统一环境、共享入口与损失检查 | [环境补验](../results/team_environment_recheck_20261026.json)、72 项测试、真实小批量 CE/KD/DKD | 已验证 |
 | 共享代码审阅 | [PR #4](https://github.com/ECE661Distillation/Knowledge-Distillation-Study/pull/4) | 等待队友 review；未合并 |
 | 正式训练协议 | [候选配置](../configs/cifar100/baseline_candidate.yaml) 与下表 | 待共同确认；仍为 provisional |
-| 统一环境完整轮次测速 | [有界配置](../configs/cifar100/baseline_runtime_check.yaml)，每种角色仅一轮 | 待运行/记录 |
+| 统一环境完整轮次测速 | [有界配置](../configs/cifar100/baseline_runtime_check.yaml)、[实测摘要](../results/week1_runtime_20261027.json)，每种角色仅一轮 | 已运行并复核权重 |
 | 正式教师 CE / 学生 CE 基线 | 两个完整、可追溯的运行及验证曲线 | 尚未开始 |
 | 合格教师交接 | [交接规范](checkpoint_handoff.md)，完整教师来源与接收端校验 | 等正式教师完成及存储位置确认 |
 
 运行与环境的历史证据见 [compute_preflight_status.md](compute_preflight_status.md)。不要把开发检查视为正式基线，也不要将旧版本/不同配置的日志拼接成一条曲线。
+
+## 10/27 本地单轮实测
+
+ece661-kd / Python 3.11.15 / PyTorch 2.14.1 / Apple M2 MPS，接电、串行运行。两种角色均覆盖 45,000 张训练图片与完整 5,000 张验证图片。源提交 6178cf8，启动时工作目录干净；训练实现指纹与此前验证一致。
+
+| 角色 | 训练秒数 | 训练/验证/保存合计秒数 | 进程峰值 RSS（MiB） | 单轮验证准确率 |
+| --- | ---: | ---: | ---: | ---: |
+| 教师 ResNet-32x4 | 221.95 | 229.89 | 662.81 | 9.08% |
+| 学生 ResNet-8x4 | 61.26 | 63.15 | 682.53 | 12.66% |
+
+两个 best.pt 重新加载后，完整验证准确率/CE 与日志一致；last.pt 含完整训练状态，模型参数与本轮 best.pt 一致。教师虽然完成这一轮开发配置，正式入口仍拒绝把它当作研究教师。这些单轮准确率是诊断数据，不能判断最终教师质量或比较方法效果。RSS 不是 GPU 峰值或整机内存。
+
+仅将实测总轮次时间乘以 240：教师约 15.33 小时、学生约 4.21 小时，首组 CE 合计约 19.54 小时。此估算包含每轮验证/保存，不含启动时间，也没有测量持续温升影响；只覆盖一个种子的一组 CE 基线，不包含 KD/DKD 或多种子，不是云端费用报价。正式设备与训练安排仍待确认。
 
 ## 需要 DZH 与 Ke 确认的候选协议
 
@@ -66,3 +79,15 @@ python -m scripts.run_cifar100 --config configs/cifar100/baseline_runtime_check.
 PR review 通过、获准合并后，各自在自己的长期开发分支提交现有工作，再执行 git fetch origin、git merge origin/main、环境/测试验证、git push。不要重置其他人的分支，不要因需要共同起点删除开发成果。
 
 本周完成标准：共享协议与代码经过交叉审阅；完整教师/学生基线有可检查的记录；Ke 能校验并加载同一教师。大模型 API、远程 GPU/TPU 分配和实际教师文件的外部上传均须另行确认。
+
+## 本次改动范围
+
+- configs/cifar100/baseline_candidate.yaml：填好首跑候选参数，保留 provisional 与启动保护；原参考模板不改。
+- configs/cifar100/baseline_runtime_check.yaml：教师/学生共享的单轮 development 配置。
+- docs/cifar100_week1_plan.md：当前状态、待确认协议、角色边界、实测与完成标准。
+- docs/checkpoint_handoff.md：教师包、来源记录与接收端核验；未生成虚构的正式权重链接。
+- results/week1_runtime_20261027.json：两次真实运行和重载核验的小型摘要。
+- README.md、experiments/dkd/README.md：新增本周工作入口。
+- docs/cifar100_week1_status.md：标明旧记录为历史快照并指向当前状态，原记录保留。
+
+本次没有修改共享训练实现、队友实验脚本或依赖版本。已检查两份新配置、未确认配置的拒绝启动行为、文档链接和 Git 忽略规则。此前 72 项测试对应的训练实现指纹保持不变；本次新增验证是上面的两个真实完整单轮运行和重载检查，并未将旧测试冒充为新执行。
