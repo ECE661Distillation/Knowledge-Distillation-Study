@@ -10,7 +10,7 @@
 | 共享代码审阅 | [PR #4](https://github.com/ECE661Distillation/Knowledge-Distillation-Study/pull/4) | DZH 转述 NK 认可当前实现；GitHub 尚无正式 review/合并 |
 | 正式训练协议 | [候选配置](../configs/cifar100/baseline_candidate.yaml) 与下表 | 首组 CE 已确认，标记 agreed；见确认记录 |
 | 统一环境完整轮次测速 | [有界配置](../configs/cifar100/baseline_runtime_check.yaml)、[实测摘要](../results/week1_runtime_20261027.json)，每种角色仅一轮 | 已运行并复核权重 |
-| 正式教师 CE / 学生 CE 基线 | 两个完整、可追溯的运行及验证曲线 | 已获准本地串行运行；启动/实时状态见下文 |
+| 正式教师 CE / 学生 CE 基线 | [启动快照](../results/week1_baselines_launch_20261027.json)，两个完整、可追溯的运行及验证曲线 | 教师训练中、学生排队；不是完成报告 |
 | 合格教师交接 | [交接规范](checkpoint_handoff.md)，完整教师来源与接收端校验 | 等正式教师完成及存储位置确认 |
 
 运行与环境的历史证据见 [compute_preflight_status.md](compute_preflight_status.md)。不要把开发检查视为正式基线，也不要将旧版本/不同配置的日志拼接成一条曲线。
@@ -87,6 +87,8 @@ PR review 通过、获准合并后，各自在自己的长期开发分支提交�
 - docs/cifar100_week1_plan.md：当前状态、待确认协议、角色边界、实测与完成标准。
 - docs/checkpoint_handoff.md：教师包、来源记录与接收端核验；未生成虚构的正式权重链接。
 - results/week1_runtime_20261027.json：两次真实运行和重载核验的小型摘要。
+- results/week1_protocol_confirmation_20261027.json：DZH 转述 NK 确认的原话、范围与配置校验值。
+- results/week1_baselines_launch_20261027.json：正式任务启动、首轮与恢复状态的快照，不是完成报告。
 - README.md、experiments/dkd/README.md：新增本周工作入口。
 - docs/cifar100_week1_status.md：标明旧记录为历史快照并指向当前状态，原记录保留。
 
@@ -94,9 +96,11 @@ PR review 通过、获准合并后，各自在自己的长期开发分支提交�
 
 ## 正式本地运行管理
 
+启动时使用干净提交 ecc9a10、已确认配置和统一环境；首个正式教师轮次已覆盖完整 45,000/5,000 划分，恢复状态含优化器、日程、loader 与 MPS RNG。启动前 72 项测试再次通过（4.31 秒）；后台编排的串行、失败停止、重复运行保护及实际恢复曲线合并检查通过。实时进度以本机状态/日志为准，启动 JSON 是历史快照，不能代替最终结果。
+
 控制与状态文件位于被忽略的 outputs/week1-baselines-s42/_control/；status.json 记录当前阶段，worker.log 保留逐轮输出。完整训练由本地后台任务串行执行 teacher→student，每个角色 240 轮。开始后可在各运行目录的 metrics.jsonl 查看完成轮次、验证指标、LR 与耗时；last.pt 保存轮次边界状态。请先确认任务是否在运行，避免手动启动第二份同配置作业。
 
-运行使用 ece661-kd，并只在任务期间阻止闲置自动睡眠。保持接电、屏幕打开；合盖、手动休眠、退出系统或断电仍可能中断。中断后保留全部目录，按同一配置/角色从 last.pt 恢复；不要把旧开发检查接到正式曲线里。
+运行使用 ece661-kd，并只在任务期间阻止闲置自动睡眠。保持接电、开盖；合盖、手动休眠、退出系统或断电仍可能中断。中断后保留全部目录，按同一配置/角色从 last.pt 恢复；不要把旧开发检查接到正式曲线里。
 
 后台任务会核对配置/实现指纹与工作目录，在教师完成并复核后才启动学生。若训练代码/配置发生变化、训练失败或验证不通过，它会停止并在状态文件记录原因，不自动重试、不删除结果。训练期间请避免修改这些共享实现与配置；文档或 PR 状态更新须保持可追溯。
 

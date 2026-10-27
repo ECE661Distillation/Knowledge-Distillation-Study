@@ -1,0 +1,81 @@
+{
+  "recorded_on": "2026-10-27",
+  "snapshot_at_utc": "2026-10-27T16:07:24.031610+00:00",
+  "is_completion_report": false,
+  "status_at_snapshot": "teacher running; student queued",
+  "protocol_confirmation": "results/week1_protocol_confirmation_20261027.json",
+  "config_path": "configs/cifar100/baseline_candidate.yaml",
+  "config_sha256": "96a0938182047b7eb09ca68bdc0edd44134f2796910b9e7970e4fb58a69ccd8a",
+  "training_code_sha256": "0105143309a854656a5857306eae3b9f553bd51ebeedcf5776473aaaec45b102",
+  "launch_source_commit": "ecc9a10dc16aad48541bdd09af43874d3e0c5fec",
+  "clean_at_start": true,
+  "resource": "local Apple M2 MPS",
+  "environment": {
+    "python": "3.11.15",
+    "torch": "2.14.1",
+    "cpu_threads": 2
+  },
+  "sequence": [
+    {
+      "role": "teacher",
+      "planned_epochs": 240,
+      "state": "running",
+      "run_id": "cifar100-teacher-ce-baseline-s42-20261027T160202129336Z",
+      "last_recorded_epoch": 1
+    },
+    {
+      "role": "student",
+      "planned_epochs": 240,
+      "state": "queued; starts only after teacher completion and validation"
+    }
+  ],
+  "first_epoch": {
+    "epoch": 1,
+    "loss": 4.093695083787706,
+    "validation_accuracy": 0.0908,
+    "validation_examples": 5000,
+    "training_examples": 45000,
+    "validation_cross_entropy": 3.9658321323394774,
+    "loss_components": {
+      "ce": 4.093694791666667,
+      "total": 4.093694791666667
+    },
+    "distillation_warmup_factor": 1.0,
+    "train_seconds": 232.55081541699474,
+    "examples_per_second": 193.50609422421925,
+    "epoch_seconds": 239.54981200001203,
+    "learning_rate": 0.05,
+    "purpose": "baseline",
+    "process_peak_rss_bytes": 606715904,
+    "mps_current_allocated_bytes": 89256960
+  },
+  "recovery_checkpoint_snapshot": {
+    "epoch": 1,
+    "sha256_at_snapshot": "1b8ec07216386e23d2d8c12715beb03a774c6dfd3264317361dfea0be3198ee4",
+    "has_optimizer_scheduler_loader_and_mps_rng": true
+  },
+  "prelaunch_checks": {
+    "environment_pins": "passed",
+    "pytest": {
+      "passed": 72,
+      "seconds": 4.31
+    },
+    "synthetic_smoke": "passed",
+    "orchestration_checks": [
+      "teacher_then_student_sequence",
+      "completed_job_not_duplicated",
+      "failed_teacher_does_not_start_student",
+      "actual_resume_lineage_has_no_duplicate_or_missing_epochs"
+    ]
+  },
+  "local_status_path": "outputs/week1-baselines-s42/_control/status.json",
+  "local_log_path": "outputs/week1-baselines-s42/_control/worker.log",
+  "idle_sleep_inhibition": "verified for this running task",
+  "estimated_pair_hours_from_prior_single_epoch": 19.536,
+  "estimate_limit": "Not a completion time guarantee; continuous thermals and interruption can increase runtime.",
+  "test_set_used": false,
+  "paid_resources_started": false,
+  "large_model_api_called": false,
+  "weights_uploaded": false,
+  "main_merged_by_this_task": false
+}
