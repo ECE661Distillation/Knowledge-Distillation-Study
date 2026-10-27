@@ -1,5 +1,7 @@
 # DZH first-week status - October 25, 2026 (America/New_York)
 
+Historical snapshot: permissions, environment and implementation have since progressed. See the [current week-one plan](cifar100_week1_plan.md) and [later validation evidence](compute_preflight_status.md). The original observations below are retained unchanged.
+
 Implementation, numerical checks and bounded real-data pilots are complete locally. **The entire first week is not complete:** final configuration agreement, full baseline training and teammate review still remain. GitHub currently blocks delivery because the connected account has read-only repository access.
 
 ## Evidence

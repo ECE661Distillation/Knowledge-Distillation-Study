@@ -94,6 +94,8 @@ git merge origin/main
 
 ## 正式实验前的共同约定
 
+本周（10/27–11/2）的逐项状态、DZH/Ke 审阅分工和待确认参数见[本周交接清单](docs/cifar100_week1_plan.md)；教师文件的分享与接收检查见[交接规范](docs/checkpoint_handoff.md)。完整基线仍等待配置与实现确认，候选配置保持 provisional。
+
 先跑通监督基线，再加入 KD、DKD 消融，最后做 50% 学生数据扩展。开始正式训练前，在配置和 [实验协议](docs/experiment_protocol.md) 中确认：
 
 - 验证集比例、划分/训练种子、增强和指标；共享划分/子集索引及校验值，测试集不参与选参。

@@ -2,6 +2,8 @@
 
 DZH leads teacher/student baselines, classical KD, full DKD and teacher-checkpoint sharing. Ke leads component decomposition/ablations. Review shared src/config changes together. All training uses the shared loop, not a copy in this directory.
 
+Current week-one decisions and role-by-role handoff: [shared plan](../../docs/cifar100_week1_plan.md). The concrete baseline_candidate.yaml remains provisional and is intentionally rejected until configuration/implementation confirmation. Teacher package requirements are in [checkpoint handoff](../../docs/checkpoint_handoff.md).
+
 ## Start with tests and a short pilot
 
 From the repository root in the project virtual environment:
