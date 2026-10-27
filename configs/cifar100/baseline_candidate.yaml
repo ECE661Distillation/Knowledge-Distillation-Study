@@ -1,7 +1,7 @@
-# Concrete proposal for DZH/Ke review; NOT an approved research configuration.
-# Keep status provisional until the shared protocol is explicitly confirmed.
-# An unchanged invocation is deliberately rejected by the baseline runner.
-status: provisional
+# First-seed CE baseline approved on 2026-10-27, per Zhonghan relaying Ke confirmation.
+# See results/week1_protocol_confirmation_20261027.json. Filename retained for PR links.
+# This approval does not cover later KD/DKD coefficients, additional seeds or cloud spend.
+status: agreed
 purpose: baseline
 seed: 42
 device: mps
@@ -22,4 +22,4 @@ training:
   optimizer: {name: sgd, learning_rate: 0.05, weight_decay: 0.0005, momentum: 0.9}
   scheduler: {name: multistep, milestones: [150, 180, 210], gamma: 0.1}
 loss: {name: ce, ce_weight: 1.0}
-output_directory: outputs
+output_directory: outputs/week1-baselines-s42

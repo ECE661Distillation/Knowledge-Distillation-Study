@@ -7,10 +7,10 @@
 | 项目 | 证据/交付物 | 状态 |
 | --- | --- | --- |
 | 统一环境、共享入口与损失检查 | [环境补验](../results/team_environment_recheck_20261026.json)、72 项测试、真实小批量 CE/KD/DKD | 已验证 |
-| 共享代码审阅 | [PR #4](https://github.com/ECE661Distillation/Knowledge-Distillation-Study/pull/4) | 等待队友 review；未合并 |
-| 正式训练协议 | [候选配置](../configs/cifar100/baseline_candidate.yaml) 与下表 | 待共同确认；仍为 provisional |
+| 共享代码审阅 | [PR #4](https://github.com/ECE661Distillation/Knowledge-Distillation-Study/pull/4) | DZH 转述 NK 认可当前实现；GitHub 尚无正式 review/合并 |
+| 正式训练协议 | [候选配置](../configs/cifar100/baseline_candidate.yaml) 与下表 | 首组 CE 已确认，标记 agreed；见确认记录 |
 | 统一环境完整轮次测速 | [有界配置](../configs/cifar100/baseline_runtime_check.yaml)、[实测摘要](../results/week1_runtime_20261027.json)，每种角色仅一轮 | 已运行并复核权重 |
-| 正式教师 CE / 学生 CE 基线 | 两个完整、可追溯的运行及验证曲线 | 尚未开始 |
+| 正式教师 CE / 学生 CE 基线 | 两个完整、可追溯的运行及验证曲线 | 已获准本地串行运行；启动/实时状态见下文 |
 | 合格教师交接 | [交接规范](checkpoint_handoff.md)，完整教师来源与接收端校验 | 等正式教师完成及存储位置确认 |
 
 运行与环境的历史证据见 [compute_preflight_status.md](compute_preflight_status.md)。不要把开发检查视为正式基线，也不要将旧版本/不同配置的日志拼接成一条曲线。
@@ -26,30 +26,30 @@ ece661-kd / Python 3.11.15 / PyTorch 2.14.1 / Apple M2 MPS，接电、串行运�
 
 两个 best.pt 重新加载后，完整验证准确率/CE 与日志一致；last.pt 含完整训练状态，模型参数与本轮 best.pt 一致。教师虽然完成这一轮开发配置，正式入口仍拒绝把它当作研究教师。这些单轮准确率是诊断数据，不能判断最终教师质量或比较方法效果。RSS 不是 GPU 峰值或整机内存。
 
-仅将实测总轮次时间乘以 240：教师约 15.33 小时、学生约 4.21 小时，首组 CE 合计约 19.54 小时。此估算包含每轮验证/保存，不含启动时间，也没有测量持续温升影响；只覆盖一个种子的一组 CE 基线，不包含 KD/DKD 或多种子，不是云端费用报价。正式设备与训练安排仍待确认。
+仅将实测总轮次时间乘以 240：教师约 15.33 小时、学生约 4.21 小时，首组 CE 合计约 19.54 小时。此估算包含每轮验证/保存，不含启动时间，也没有测量持续温升影响；只覆盖一个种子的一组 CE 基线，不包含 KD/DKD 或多种子，不是云端费用报价。此次确认后采用同一台本地 MPS 串行运行；远程设备与付费安排不在本次授权内。
 
-## 需要 DZH 与 Ke 确认的候选协议
+## 首组 CE 已确认的协议与后续未决项
 
-这些是明确的提案，不代表已经获得 Ke 同意。原 baseline_reference.yaml 中的未决字段保留不变。确认后记录确认人、日期与 PR/会议依据，再将候选配置改为 agreed、提交干净代码，并启动正式运行。
+2026-10-27，Zhonghan 在本任务中明确回复“已确认上述配置和实现”，转述 NK 已认可首组 CE 协议和 PR #4 当前实现。确认范围、配置校验值及尚未授权事项记录在[确认记录](../results/week1_protocol_confirmation_20261027.json)。这是用户转述的线下确认，不冒充 GitHub review；PR 仍未合并。原 baseline_reference.yaml 保留未决字段，后续 KD/DKD/消融系数与三个种子集合仍未定稿。
 
 | 项目 | 候选值 | 当前状态 |
 | --- | --- | --- |
 | 环境 | ece661-kd，Python 3.11.15，仓库精确依赖版本 | 本机补验通过；Ke 仍需验证其机器 |
-| 模型 | 教师 ResNet-32x4，学生 ResNet-8x4；logits 为 [batch, 100] | 等待共享实现 review |
-| 数据划分 | 官方训练集分层 90%/10%，45,000 训练 / 5,000 验证；split seed 42 | 提案 |
-| 划分校验值 | f0008f524affef214421f01b87c5fe122e39ddda464dd5ef12977f22b7177e78 | 已在开发检查中生成；不等于正式采纳 |
-| 首组基线训练 seed | 42 | 提案；后续中心比较的三个种子仍待确定 |
+| 模型 | 教师 ResNet-32x4，学生 ResNet-8x4；logits 为 [batch, 100] | NK 认可由 DZH 转述；GitHub review 仍待记录 |
+| 数据划分 | 官方训练集分层 90%/10%，45,000 训练 / 5,000 验证；split seed 42 | 首组 CE 已确认 |
+| 划分校验值 | f0008f524affef214421f01b87c5fe122e39ddda464dd5ef12977f22b7177e78 | 已确认为首组 CE 的共享划分 |
+| 首组基线训练 seed | 42 | 首跑 42 已确认；后续三个种子仍待确定 |
 | 数据访问 | 教师和学生都只用训练部分；验证无随机增强；官方测试集保留最终评估 | 必须共同遵守 |
-| 批大小 / 轮数 | 64 / 240；每轮完整训练与验证 | MDistiller 参考提案 |
-| 优化器 | SGD：lr 0.05，momentum 0.9，weight decay 0.0005 | 参考提案 |
-| 日程 | 第 150/180/210 轮后 lr 乘 0.1 | 参考提案；所有学生方法一致 |
-| 本周基线目标 | CE 权重 1.0 | 提案 |
+| 批大小 / 轮数 | 64 / 240；每轮完整训练与验证 | 首组 CE 已确认 |
+| 优化器 | SGD：lr 0.05，momentum 0.9，weight decay 0.0005 | 首组 CE 已确认 |
+| 日程 | 第 150/180/210 轮后 lr 乘 0.1 | 首组 CE 已确认；后续学生比较保持匹配 |
+| 本周基线目标 | CE 权重 1.0 | 首组 CE 已确认 |
 | KD（后续阶段） | 0.1 CE + 0.9 KD，T=4，无 warmup | 显式参考系数，待确认 |
 | DKD（后续阶段） | CE + min(epoch/20, 1) × (TCKD + 8 NCKD)，T=4 | 显式参考系数，待确认 |
-| 算力 | 先完成本地 MPS 测速，再选择正式训练位置 | 未申请远程资源；付费前确认预算 |
+| 算力 | 本地 MPS 串行教师→学生 | 当前执行方式；未申请远程资源 |
 | 教师分享位置 | 团队认可的私有 Drive 或等效存储 | 待确定；未上传权重 |
 
-确认记录：**尚未收到**。候选配置保持 provisional，现有 runner 会拒绝误启动它。
+确认记录已收到并保留原话。只将首组 CE 配置提升为 agreed；不将 pilot/development 权重升级为正式结果，不改动模型/训练实现/划分/学习率等已确认值。输出归档目录明确设为 outputs/week1-baselines-s42，便于与旧开发运行区分。
 
 ## 给 Ke 的审阅入口
 
@@ -74,7 +74,7 @@ python -m scripts.run_cifar100 --config configs/cifar100/baseline_runtime_check.
 python -m scripts.run_cifar100 --config configs/cifar100/baseline_runtime_check.yaml --role student
 ```
 
-正式配置确认并提交后，DZH 才使用 baseline_candidate.yaml 完成两个 CE 运行。每轮保存验证准确率/CE、训练/总耗时及 best.pt/last.pt；按同一角色、同一配置与实现指纹恢复。完整教师须核查验证曲线、完整验证集指标和来源；训练完成标记本身不代表质量合格。
+正式配置已经确认并提交，DZH 使用 baseline_candidate.yaml 完成两个 CE 运行。每轮保存验证准确率/CE、训练/总耗时及 best.pt/last.pt；按同一角色、同一配置与实现指纹恢复。完整教师须核查验证曲线、完整验证集指标和来源；训练完成标记本身不代表质量合格。
 
 PR review 通过、获准合并后，各自在自己的长期开发分支提交现有工作，再执行 git fetch origin、git merge origin/main、环境/测试验证、git push。不要重置其他人的分支，不要因需要共同起点删除开发成果。
 
@@ -82,7 +82,7 @@ PR review 通过、获准合并后，各自在自己的长期开发分支提交�
 
 ## 本次改动范围
 
-- configs/cifar100/baseline_candidate.yaml：填好首跑候选参数，保留 provisional 与启动保护；原参考模板不改。
+- configs/cifar100/baseline_candidate.yaml：首跑参数经确认后从 provisional 提升为 agreed；原参考模板不改。
 - configs/cifar100/baseline_runtime_check.yaml：教师/学生共享的单轮 development 配置。
 - docs/cifar100_week1_plan.md：当前状态、待确认协议、角色边界、实测与完成标准。
 - docs/checkpoint_handoff.md：教师包、来源记录与接收端核验；未生成虚构的正式权重链接。
@@ -91,3 +91,13 @@ PR review 通过、获准合并后，各自在自己的长期开发分支提交�
 - docs/cifar100_week1_status.md：标明旧记录为历史快照并指向当前状态，原记录保留。
 
 本次没有修改共享训练实现、队友实验脚本或依赖版本。已检查两份新配置、未确认配置的拒绝启动行为、文档链接和 Git 忽略规则。此前 72 项测试对应的训练实现指纹保持不变；本次新增验证是上面的两个真实完整单轮运行和重载检查，并未将旧测试冒充为新执行。
+
+## 正式本地运行管理
+
+控制与状态文件位于被忽略的 outputs/week1-baselines-s42/_control/；status.json 记录当前阶段，worker.log 保留逐轮输出。完整训练由本地后台任务串行执行 teacher→student，每个角色 240 轮。开始后可在各运行目录的 metrics.jsonl 查看完成轮次、验证指标、LR 与耗时；last.pt 保存轮次边界状态。请先确认任务是否在运行，避免手动启动第二份同配置作业。
+
+运行使用 ece661-kd，并只在任务期间阻止闲置自动睡眠。保持接电、屏幕打开；合盖、手动休眠、退出系统或断电仍可能中断。中断后保留全部目录，按同一配置/角色从 last.pt 恢复；不要把旧开发检查接到正式曲线里。
+
+后台任务会核对配置/实现指纹与工作目录，在教师完成并复核后才启动学生。若训练代码/配置发生变化、训练失败或验证不通过，它会停止并在状态文件记录原因，不自动重试、不删除结果。训练期间请避免修改这些共享实现与配置；文档或 PR 状态更新须保持可追溯。
+
+完成训练后，后台任务会将完整验证复核、配置/来源、指标与曲线数据写入本地交付目录，供最终审阅及 PR 更新。不会合并 main、上传权重、分配远程算力或自动改变后续实验配置。正式教师质量和最终共享位置仍需审阅。

@@ -94,7 +94,7 @@ git merge origin/main
 
 ## 正式实验前的共同约定
 
-本周（10/27–11/2）的逐项状态、DZH/Ke 审阅分工和待确认参数见[本周交接清单](docs/cifar100_week1_plan.md)；教师文件的分享与接收检查见[交接规范](docs/checkpoint_handoff.md)。完整基线仍等待配置与实现确认，候选配置保持 provisional。
+本周（10/27–11/2）的逐项状态、DZH/Ke 审阅分工和待确认参数见[本周交接清单](docs/cifar100_week1_plan.md)；教师文件的分享与接收检查见[交接规范](docs/checkpoint_handoff.md)。首组 seed 42 的 CE 配置和当前实现已由 zhonghan 转述 NK 确认；本地正式训练使用 baseline_candidate.yaml（已标记 agreed），详情和实时状态路径见本周清单。后续蒸馏与多种子设置仍需确认。
 
 先跑通监督基线，再加入 KD、DKD 消融，最后做 50% 学生数据扩展。开始正式训练前，在配置和 [实验协议](docs/experiment_protocol.md) 中确认：
 

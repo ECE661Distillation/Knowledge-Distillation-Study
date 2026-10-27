@@ -2,7 +2,7 @@
 
 DZH leads teacher/student baselines, classical KD, full DKD and teacher-checkpoint sharing. Ke leads component decomposition/ablations. Review shared src/config changes together. All training uses the shared loop, not a copy in this directory.
 
-Current week-one decisions and role-by-role handoff: [shared plan](../../docs/cifar100_week1_plan.md). The concrete baseline_candidate.yaml remains provisional and is intentionally rejected until configuration/implementation confirmation. Teacher package requirements are in [checkpoint handoff](../../docs/checkpoint_handoff.md).
+Current week-one decisions and role-by-role handoff: [shared plan](../../docs/cifar100_week1_plan.md). Zhonghan has relayed Ke's confirmation of the first-seed CE protocol and current implementation; baseline_candidate.yaml is now agreed. This is not a GitHub PR approval or merge authorization. Teacher package requirements are in [checkpoint handoff](../../docs/checkpoint_handoff.md).
 
 ## Start with tests and a short pilot
 
@@ -29,11 +29,11 @@ Choose fresh output names for another profile. These short timings exclude loadi
 
 ## Real baselines after configuration review
 
-Review configs/cifar100/baseline_reference.yaml with Ke: validation fraction, split seed, training seeds, augmentation, reference schedule, compute and any deviations. Fill null fields and set status: agreed as required by the existing experiment protocol. Use the same agreed file for both roles:
+The first-seed CE configuration in configs/cifar100/baseline_candidate.yaml was confirmed on 2026-10-27, as relayed by Zhonghan. It uses seed/split seed 42, a 45,000/5,000 split, batch 64 and the proposed 240-epoch SGD schedule on local MPS. baseline_reference.yaml remains an unfilled reference template. Use the same agreed file for both roles; do not launch a duplicate if the background job in the weekly plan is active:
 
 ```sh
-python -m scripts.run_cifar100 --config configs/cifar100/baseline_reference.yaml --role teacher
-python -m scripts.run_cifar100 --config configs/cifar100/baseline_reference.yaml --role student
+python -m scripts.run_cifar100 --config configs/cifar100/baseline_candidate.yaml --role teacher
+python -m scripts.run_cifar100 --config configs/cifar100/baseline_candidate.yaml --role student
 ```
 
 To resume an interrupted baseline, use the same role/config and add `--resume outputs/<previous-run-id>/last.pt`. Each epoch uses the full agreed training/validation portions. The official test set is never used by this runner. Shared checkpoints need split hash, architecture, config, seed, commit, validation metrics and SHA-256; use the team-approved storage location outside Git.
