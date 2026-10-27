@@ -114,7 +114,7 @@ git merge origin/main
 - `docs/`：[架构](docs/architecture.md)、[实验协议](docs/experiment_protocol.md)、[Git 教程](docs/git_workflow.md)、[环境维护](docs/environment.md)。
 - `data/`、`checkpoints/`、`outputs/`：被 Git 忽略的本地文件；`results/` 只提交小型、review 过的结果摘要。
 
-当前仅实现合成数据监督训练。真实数据流水线、CIFAR ResNet、KD/DKD、教师接入、研究配置校验和可恢复训练检查点尚未实现；目前检查点只保存模型和配置。CPU 默认可用，MPS 可选；Linux/CUDA 尚未验证。不要提交数据集、大型检查点、密钥或生成日志。
+当前 ke-dev 已实现标准 CIFAR ResNet-20/56 和合成数据监督检查，见 [模型说明](docs/cifar10_models.md)；共享 x4 ResNet/KD/DKD 等仍在 PR #4 等待合并。本分支的真实数据流水线、KD/DKD、教师接入、研究配置校验和可恢复训练检查点尚未实现；目前检查点只保存模型和配置。CPU 默认可用，MPS 可选；Linux/CUDA 尚未验证。不要提交数据集、大型检查点、密钥或生成日志。
 
 ## GitHub 检查记录（2026-10-26）
 

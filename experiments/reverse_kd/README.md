@@ -10,7 +10,7 @@
 | student-ce | ResNet-56，10 类 | CE | 主要对照组 |
 | student-kd | 同结构 ResNet-56，固定 ResNet-20 教师 | 明确加权的 CE + 经典 KD | 与 student-ce 配对比较 |
 
-DKD 不属于本实验的首轮主比较。ResNet-20/56 使用 CIFAR 标准宽度，不能用 CIFAR-100 的 8x4/32x4 替代。残差 shortcut、初始化和模型出处在模型实现 PR 中记录，当前尚未选定。
+DKD 不属于本实验的首轮主比较。ResNet-20/56 使用 CIFAR 标准宽度，不能用 CIFAR-100 的 8x4/32x4 替代。已实现 Option A shortcut 的标准宽度模型；具体结构、初始化与出处见 [模型说明](../../docs/cifar10_models.md)。正式实验使用前需固定该实现约定。
 
 ## 公平比较与数据边界
 
@@ -49,4 +49,4 @@ PR #4 当前 KD 实现为 `T² * KL(teacher || student)`，按 batch mean 归约
 
 ## 今日进度（2026-10-26）
 
-已完成三组比较方案、公平性约束、待定参数表，以及 [共享接口对照](../../docs/reverse_kd_interfaces.md)。当前仅方案完成，无 reverse KD 可执行入口、训练结果或已达成的队友确认。下一步实现 ResNet-20/56；其余周计划见接口文档。
+已完成三组比较方案、公平性约束、待定参数表，以及 [共享接口对照](../../docs/reverse_kd_interfaces.md)。现已实现独立 ResNet-20/56、模型测试及 `python -m scripts.smoke_cifar10_models` 合成数据检查命令；尚无真实 CIFAR-10 数据入口、KD训练结果或已达成的队友确认。下一步准备 CIFAR-10 数据接入，按共享接口计划协作。

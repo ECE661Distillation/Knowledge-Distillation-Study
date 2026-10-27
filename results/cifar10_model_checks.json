@@ -1,0 +1,66 @@
+{
+  "date": "2026-10-26",
+  "purpose": "synthetic_model_validation",
+  "environment": {
+    "python": "3.11.15",
+    "torch": "2.14.1",
+    "torchvision": "0.29.1",
+    "platform": "macOS arm64"
+  },
+  "scope": "ResNet models only; not CIFAR-10 research results",
+  "pytest": {
+    "command": "python -m pytest -q",
+    "passed": 25
+  },
+  "smoke": {
+    "cpu": [
+      {
+        "model": "resnet20",
+        "parameters": 269722,
+        "loss": 2.334130883216858,
+        "accuracy": 0.25,
+        "examples": 8,
+        "checkpoint_round_trip": true
+      },
+      {
+        "model": "resnet56",
+        "parameters": 853018,
+        "loss": 2.496546506881714,
+        "accuracy": 0.25,
+        "examples": 8,
+        "checkpoint_round_trip": true
+      }
+    ],
+    "mps": [
+      {
+        "model": "resnet20",
+        "parameters": 269722,
+        "loss": 2.334130883216858,
+        "accuracy": 0.25,
+        "examples": 8,
+        "checkpoint_round_trip": true
+      },
+      {
+        "model": "resnet56",
+        "parameters": 853018,
+        "loss": 2.4965474605560303,
+        "accuracy": 0.25,
+        "examples": 8,
+        "checkpoint_round_trip": true
+      }
+    ]
+  },
+  "commands": [
+    "python -m scripts.check_environment",
+    "python -m pytest -q",
+    "python -m scripts.smoke_cifar10_models --device cpu",
+    "python -m scripts.smoke_cifar10_models --device mps"
+  ],
+  "provenance": "Checked in the ke-dev working tree before its model implementation commit; source and report are committed together. Base planning commit: 4d412b0.",
+  "limitations": [
+    "No real datasets loaded",
+    "No KD performed",
+    "No CUDA verification",
+    "No claim of accuracy generalization or cross-device exact replay"
+  ]
+}
