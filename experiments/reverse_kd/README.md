@@ -1,3 +1,52 @@
-# reverse_kd
+# CIFAR-10 Reverse KD（ke）
 
-Reserved for experiment orchestration and analysis. No research pipeline implemented. Reuse src; see docs/experiment_protocol.md and CONTRIBUTING.md.
+## 问题与比较组
+
+研究较小的 ResNet-20 教师是否能提升较大的 ResNet-56 学生。先比较学生自身的监督基线与 reverse KD；不预设蒸馏一定有效。
+
+| ID | 模型与角色 | 目标 | 用途 |
+| --- | --- | --- | --- |
+| teacher-ce | ResNet-20，10 类 | CE | 训练并验证固定教师；记录其准确率与规模 |
+| student-ce | ResNet-56，10 类 | CE | 主要对照组 |
+| student-kd | 同结构 ResNet-56，固定 ResNet-20 教师 | 明确加权的 CE + 经典 KD | 与 student-ce 配对比较 |
+
+DKD 不属于本实验的首轮主比较。ResNet-20/56 使用 CIFAR 标准宽度，不能用 CIFAR-100 的 8x4/32x4 替代。残差 shortcut、初始化和模型出处在模型实现 PR 中记录，当前尚未选定。
+
+## 公平比较与数据边界
+
+- 训练/验证均来自 CIFAR-10 官方训练集；官方测试集仅在协议确定后用于最终评估，不用于选温度或权重。
+- 教师和两种学生使用同一固定训练/验证划分，教师只访问训练部分；不把 CIFAR-100 的索引或归一化参数照搬到 CIFAR-10。
+- student-ce 与 student-kd 配对使用相同学生初始化、训练种子、数据顺序/增强和训练预算。保存初始状态及独立 loader generator，避免构建/加载教师改变学生随机状态。
+- 首轮固定每个配对种子对应的教师；教师训练 seed 与学生 seed 分开记录。先共享一个验证合格的教师，之后明确教师变动是否属于研究变量。
+- KD 时教师 eval、冻结参数、no-grad，与学生接收同一批增强输入；教师 BN 不更新。训练预算匹配学生更新次数，另报 KD 额外耗时。
+- 模型选择使用相同验证指标与规则，不能对一种方法报 best、另一种报 last。
+
+## 尚待确认的参数（不是正式运行配置）
+
+现有 `configs/cifar10/example.yaml` 仍为设计模板，不能直接运行。今天不填写未经确认的最终超参数。
+
+| 项目 | 当前状态 | 确认时记录 |
+| --- | --- | --- |
+| 划分 | 待确认 | 验证比例、分层方式、split seed、索引及 SHA-256 |
+| 预处理 | 待确认 | CIFAR-10 归一化、训练增强、验证变换 |
+| 随机种子 | 待确认 | 配对训练 seed 列表、teacher seed；模板 42 为示例 |
+| 优化器与调度 | 待确认 | SGD 等选择、lr、momentum、weight decay、schedule |
+| 训练预算 | 待确认 | batch size、epoch、checkpoint 选择、设备 |
+| KD | 待确认 | 温度、CE/KD 权重、warmup、验证选参预算 |
+| 教师标准 | 待确认 | 完整训练定义、验证指标与来源 manifest |
+
+PR #4 当前 KD 实现为 `T² * KL(teacher || student)`，按 batch mean 归约；CE 与 KD 在调用端独立加权。这是代码接口记录，不代表其权重/温度已获团队批准。优先复用该实现，不再定义第二个 kd_loss。
+
+## 交付与验收
+
+1. **模型**：实现 ResNet-20/56；输入 `[N,3,32,32]`、输出原始 logits `[N,10]`；验证前向、反向、参数量及结构。
+2. **数据**：固定划分、无训练/验证重叠、验证无随机增强、保存/复验 manifest。先用人工 targets 测试，不依赖下载。
+3. **接入**：共享代码经 PR #4 审阅合并 main 后接收；实现 CIFAR-10 的薄入口，复用训练/评估/损失/检查点，不复制训练循环。
+4. **调试**：合成数据验证后，再做明确标为 development 的少量真实数据/短程运行；验证中断恢复及教师冻结，不把调试准确率当研究结果。
+5. **正式实验**：参数协议确认后运行教师及配对学生比较；记录每个 seed、验证/最终测试准确率、参数量、FLOPs 定义、训练曲线和耗时。报告学生 KD 相对 CE 的配对准确率差，完整呈现正负结果。
+
+运行数据、权重和日志保存在被忽略的 data/、checkpoints/、outputs/。只提交小型摘要和复现说明；禁止覆盖其他运行。
+
+## 今日进度（2026-10-26）
+
+已完成三组比较方案、公平性约束、待定参数表，以及 [共享接口对照](../../docs/reverse_kd_interfaces.md)。当前仅方案完成，无 reverse KD 可执行入口、训练结果或已达成的队友确认。下一步实现 ResNet-20/56；其余周计划见接口文档。
