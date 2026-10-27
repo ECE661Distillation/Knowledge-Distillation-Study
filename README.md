@@ -2,6 +2,10 @@
 
 成员：ke（Ke Ning）、zhonghan（Zhonghan Dai）、yanpei（Yanpei Yu）。研究包括 MNIST 经典 KD、CIFAR-10 reverse KD、CIFAR-100 KD/DKD 消融和减少学生训练数据的扩展实验。
 
+## 本周分工与执行方案
+
+三人的负责人、文件范围、共享接口接入顺序、每日任务和验收标准见 [团队 setup 与首周执行方案](docs/team_execution_plan.md)。本轮共享训练/损失/教师/划分接口由 zhonghan 主改，ke 负责 reverse KD 与集成，yanpei 负责 MNIST。先审阅共享代码，再通过 main 接收。
+
 ## 队友现在需要做什么
 
 依次完成：**获取最新 main → 创建 Conda 环境 → 验证 → 创建自己的固定开发分支 → 开始开发**。环境配置已通过 PR #2 合并；本 README 更新合并后即可按下面步骤操作。
@@ -69,7 +73,7 @@ git pull --ff-only origin main
 | zhonghan | `git switch -c zhonghan-dev` | CIFAR 数据加载、固定划分和子集：`src/data/cifar.py`；随后做 CIFAR-100 基线 |
 | yanpei | `git switch -c yanpei-dev` | MNIST 数据、MLP 监督基线：`src/data/mnist.py`、`src/models/mlp.py`、`configs/mnist/`、`experiments/mnist/` |
 
-分支继承创建时的 main。先在本地检查 `git branch --show-current`，确认位于自己的分支再改代码。`src/train.py`、`src/evaluate.py`、`src/utils.py` 和共享 loss 接口暂由 ke 主改、zhonghan review；跨范围修改先协调。CIFAR-100/DKD 仍由 ke 和 zhonghan 共同负责。
+分支继承创建时的 main。先在本地检查 `git branch --show-current`，确认位于自己的分支再改代码。`src/train.py`、`src/evaluate.py`、`src/utils.py` 和共享 loss 接口本轮由 zhonghan 主改、ke review；跨范围修改先协调。CIFAR-100/DKD 仍由 ke 和 zhonghan 共同负责。
 
 ### 5. 开发、提交和交付
 
