@@ -11,7 +11,7 @@ python -m pip check
 python -m pytest -q
 python -m scripts.smoke
 ```
-For later sessions, only activate the environment. In VS Code/Codex select the Python interpreter inside the ece661-kd Conda environment. If `conda activate` is unavailable, run `conda init zsh`, reopen Terminal, and try again. Exit old .venv sessions with `deactivate` before activating Conda.
+For later sessions, only activate the environment. In VS Code/Cursor/Codex select the Python interpreter inside the ece661-kd Conda environment. If `conda activate` is unavailable, run `conda init zsh`, reopen Terminal, and try again. Exit old .venv sessions with `deactivate` before activating Conda.
 
 After pulling a dependency change, create a fresh environment under a new name to avoid stale packages:
 ```sh
@@ -24,6 +24,4 @@ The shared package set is validated on Apple Silicon macOS 14 or newer (arm64). 
 
 No datasets, experiment settings or existing environments are changed by creating this environment.
 
-Validation on 2026-10-26: Conda creation succeeded, package pins matched, pip check passed, 3 pytest tests passed, and synthetic smoke/checkpoint round trip passed. MPS was available; training verification ran on CPU.
-
-CIFAR-100 follow-up on 2026-10-26: Zhonghan created ece661-kd from this environment.yml. Python 3.11.15, all Python package pins and all 17 native Conda archives matched the committed specifications. The environment check, pip check, all 72 CPU tests and synthetic smoke passed. Bounded real-data teacher/student CE, KD and DKD runs also passed on local MPS, with student checkpoint reload verification. No environment specifications or training code were changed for this recheck. See [the report](compute_preflight_status.md) and [small evidence summary](../results/team_environment_recheck_20261026.json). Team review is still required before merging PR #4.
+Validation records (2026-10-26/27): the initial setup passed 3 CPU tests/smoke; the shared CIFAR-100 implementation later passed all 72 tests, dependency checks and bounded MPS CE/KD/DKD checks. Python/package pins and all 17 native Conda archives matched. See [evidence](../results/team_environment_recheck_20261026.json); per-experiment status is kept in the [CIFAR-100 guide](cifar100_week1.md).
