@@ -1,0 +1,4 @@
+run_id,dataset,method,seed,student_fraction,accuracy,parameters,flops,config_path,git_commit,teacher_sha256
+mnist-student-s42-20261027T005837079693-0400,mnist,student,42,1.0,0.9823333333333333,328810,656400,configs/mnist/week1.yaml,516da35e84a8ecdcb138f5875408724c4a57e629,
+mnist-teacher-s42-20261027T005837079693-0400,mnist,teacher,42,1.0,0.9843333333333333,2395210,4785600,configs/mnist/week1.yaml,516da35e84a8ecdcb138f5875408724c4a57e629,
+mnist-kd-s42-20261027T005954957771-0400,mnist,kd,42,1.0,0.9825,328810,656400,configs/mnist/week1.yaml,516da35e84a8ecdcb138f5875408724c4a57e629,376ca3ab7288f8fc102d44ac444440072ea0e4285da3e35e3e15513c64df50a7

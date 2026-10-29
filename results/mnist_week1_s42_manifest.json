@@ -1,0 +1,179 @@
+{
+  "format_version": 1,
+  "owner": "Yanpei Yu",
+  "packaged_on": "2026-10-28",
+  "experiment_date": "2026-10-27",
+  "timezone": "America/New_York",
+  "purpose": "week1_single_seed",
+  "csv_schema": "results/schema.csv",
+  "metric": {
+    "name": "best_validation_accuracy",
+    "scale": "fraction",
+    "selection": "maximum validation accuracy across 10 epochs; earliest tie",
+    "validation_examples": 6000,
+    "official_test_evaluated": false
+  },
+  "source_provenance": {
+    "branch_at_run": "yanpei-dev",
+    "recorded_head": "516da35e84a8ecdcb138f5875408724c4a57e629",
+    "working_tree_dirty_at_run": true,
+    "recorded_head_alone_reproduces_source": false,
+    "source_sha256": {
+      "src/data/mnist.py": "f2cadded360c4ec0e1e4a826f5818cdfeeeab224afdc60464dc8392d99bf9b23",
+      "src/models/mlp.py": "8ceda1b2f70958f3cec27221c3a22df03230757fda01da9239f4d56465c46f9a",
+      "src/train.py": "a23aeac2885d7f1ad36e61bd3bca79234e361c320aa94ad7b54380f2ce7e5934",
+      "src/evaluate.py": "ef68a81a6100f07b7591d7fb2a5dfa828d6d9f48a17dbba83e6af29aa763dc37",
+      "src/utils.py": "9fda9bce875adcf8caa6012eb47f3bd4a95e0259e85cfa5af3ee00e3a30b62c6",
+      "experiments/mnist/kd.py": "4803f9f52750914321cf006db8dc6842800c96472d412eefeacb924fbbc4a967",
+      "experiments/mnist/run.py": "b700c93a0fa7508c5c0ed6b23efb738191f369d881e436299719a20464b569cf"
+    },
+    "config_file": "configs/mnist/week1.yaml",
+    "config_sha256": "1d995085159c06a5e4ca490f647a65bffb2bd4b0474a65835a3deccbfebf93d2",
+    "source_snapshots": [
+      "outputs/mnist-week1-s42-20261027T005837079693-0400/source_snapshot",
+      "outputs/mnist-week1-s42-20261027T005954957771-0400/source_snapshot"
+    ]
+  },
+  "environment": {
+    "python": "3.11.15",
+    "torch": "2.14.1",
+    "device": "cpu",
+    "cpu_threads": 2,
+    "dependency_specification": "environment.yml"
+  },
+  "dataset": {
+    "name": "mnist",
+    "train_examples": 54000,
+    "validation_examples": 6000,
+    "test_examples": 10000,
+    "validation_fraction": 0.1,
+    "split_seed": 42,
+    "split_manifest_file": "data/mnist_split_s42.json",
+    "split_sha256": "7988d20488e28df773a9d424ac05971c4eba3ed35ae5e5f6647cb8f0bad0ba21",
+    "targets_sha256": "012deb6d4b4be65b8d953cdf4ef22700e64c932dcbc85fcb8ac80a5ed44c52bb",
+    "manifest_file_sha256": "e3e8592369d0634a7b9ae98519a98c75b8f3f422b840a0f96a51184a01299b7d",
+    "index_lists_in_git": false,
+    "preprocessing": "ToTensor; pixels [0,1]; no augmentation",
+    "student_fraction": 1.0,
+    "teacher_fraction": 1.0
+  },
+  "model": {
+    "teacher_dropout": 0.5
+  },
+  "training": {
+    "batch_size": 128,
+    "epochs": 10,
+    "optimizer": {
+      "name": "adam",
+      "learning_rate": 0.001,
+      "weight_decay": 0.0
+    },
+    "scheduler": "none",
+    "max_seconds_per_method": 1800
+  },
+  "training_seed": 42,
+  "single_training_seed": true,
+  "kd": {
+    "temperature": 4.0,
+    "kd_weight": 0.5,
+    "definition": "(1-lambda)*CE + lambda*T^2*KL(teacher || student)",
+    "kl_reduction": "batchmean",
+    "temperature_squared_applied_once": true,
+    "teacher_frozen": true,
+    "student_initialization_matches_baseline": true
+  },
+  "flops_convention": "2 FLOPs per linear MAC; excludes bias, activations, dropout, backward and optimizer",
+  "results": [
+    {
+      "run_id": "mnist-student-s42-20261027T005837079693-0400",
+      "method": "student",
+      "run_directory": "outputs/mnist-week1-s42-20261027T005837079693-0400",
+      "validation_accuracy": 0.9823333333333333,
+      "correct_validation_examples": 5894,
+      "best_epoch": 8,
+      "epochs_completed": 10,
+      "parameters": 328810,
+      "linear_macs_per_example": 328200,
+      "linear_flops_per_example": 656400,
+      "elapsed_seconds": 13.19265254100901,
+      "history_file": "outputs/mnist-week1-s42-20261027T005837079693-0400/student/history.csv",
+      "checkpoint": {
+        "file": "checkpoints/mnist-week1-s42-20261027T005837079693-0400/student/best.pt",
+        "bytes": 1319153,
+        "sha256": "05638218554074ea39a89dba6b6df887891ebf920a9eef5b6a6f0051901ecbac",
+        "shared_location": null,
+        "sharing_status": "local_only_pending_team_destination",
+        "scope": "model weights and config; no optimizer/RNG resume"
+      },
+      "teacher_checkpoint_sha256": null,
+      "initial_model_state_sha256": "da043bd262f3fdf8992f81d50cbf49f7d6b8adcc42c54226c707b0a08faaae39",
+      "checkpoint_reload_verified": true,
+      "teacher_frozen_verified": null
+    },
+    {
+      "run_id": "mnist-teacher-s42-20261027T005837079693-0400",
+      "method": "teacher",
+      "run_directory": "outputs/mnist-week1-s42-20261027T005837079693-0400",
+      "validation_accuracy": 0.9843333333333333,
+      "correct_validation_examples": 5906,
+      "best_epoch": 9,
+      "epochs_completed": 10,
+      "parameters": 2395210,
+      "linear_macs_per_example": 2392800,
+      "linear_flops_per_example": 4785600,
+      "elapsed_seconds": 35.973112833016785,
+      "history_file": "outputs/mnist-week1-s42-20261027T005837079693-0400/teacher/history.csv",
+      "checkpoint": {
+        "file": "checkpoints/mnist-week1-s42-20261027T005837079693-0400/teacher/best.pt",
+        "bytes": 9584689,
+        "sha256": "376ca3ab7288f8fc102d44ac444440072ea0e4285da3e35e3e15513c64df50a7",
+        "shared_location": null,
+        "sharing_status": "local_only_pending_team_destination",
+        "scope": "model weights and config; no optimizer/RNG resume"
+      },
+      "teacher_checkpoint_sha256": null,
+      "initial_model_state_sha256": "6b6e6a3c344ceb38f39fa63fc7bdbe21830be08cde3dd4df9bbb377202bca429",
+      "checkpoint_reload_verified": true,
+      "teacher_frozen_verified": null
+    },
+    {
+      "run_id": "mnist-kd-s42-20261027T005954957771-0400",
+      "method": "kd",
+      "run_directory": "outputs/mnist-week1-s42-20261027T005954957771-0400",
+      "validation_accuracy": 0.9825,
+      "correct_validation_examples": 5895,
+      "best_epoch": 10,
+      "epochs_completed": 10,
+      "parameters": 328810,
+      "linear_macs_per_example": 328200,
+      "linear_flops_per_example": 656400,
+      "elapsed_seconds": 18.97419562502182,
+      "history_file": "outputs/mnist-week1-s42-20261027T005954957771-0400/kd/history.csv",
+      "checkpoint": {
+        "file": "checkpoints/mnist-week1-s42-20261027T005954957771-0400/kd/best.pt",
+        "bytes": 1319473,
+        "sha256": "d8ec5472d8fa6af86fde482c53f238d87d9f16b7d7c437b47d17c566c7ff30b8",
+        "shared_location": null,
+        "sharing_status": "local_only_pending_team_destination",
+        "scope": "model weights and config; no optimizer/RNG resume"
+      },
+      "teacher_checkpoint_sha256": "376ca3ab7288f8fc102d44ac444440072ea0e4285da3e35e3e15513c64df50a7",
+      "initial_model_state_sha256": "da043bd262f3fdf8992f81d50cbf49f7d6b8adcc42c54226c707b0a08faaae39",
+      "checkpoint_reload_verified": true,
+      "teacher_frozen_verified": true
+    }
+  ],
+  "interpretation": {
+    "kd_minus_student_correct_validation_examples": 1,
+    "kd_minus_student_validation_percentage_points": 0.016666666666675933,
+    "stable_kd_improvement_established": false,
+    "temperature_or_weight_search_performed": false
+  },
+  "verification": {
+    "original_pre_experiment_code_tests_passed": 35,
+    "handoff_code_tests_passed": 39,
+    "handoff_test_date": "2026-10-28",
+    "experiment_source_unchanged_during_packaging": true,
+    "postrun_test_change": "Isolated integration from live branch; added branch-guard tests; data-config assertions reference week1.yaml while the shared example template stays unchanged"
+  }
+}
