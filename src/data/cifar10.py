@@ -7,6 +7,8 @@ from .splits import split_manifest
 
 
 def validate_preprocessing(preprocessing):
+    if not isinstance(preprocessing, dict):
+        raise ValueError("preprocessing must be a mapping")
     if set(preprocessing) != {"mean", "std", "augment"}:
         raise ValueError("preprocessing requires exactly mean, std, augment")
     for key in ("mean", "std"):

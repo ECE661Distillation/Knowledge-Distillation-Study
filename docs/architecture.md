@@ -1,23 +1,27 @@
-# Architecture
+# Architecture and shared interfaces
 
-Dependencies flow from experiments/scripts → shared src → PyTorch. YAML contains settings, not executable code. Keep one training loop in src/train.py; experiment folders should assemble components and analysis, not copy loops.
+Experiments assemble datasets/models/configs; shared `src/` performs batch training, evaluation, loss and checkpoint work. Keep dataset-specific choices explicit instead of duplicating the training loop.
 
-Implemented interfaces:
-- `MLP(input_dim, hidden_dim, num_classes)`: floating input batch → raw `[batch, classes]` logits.
-- `resnet32x4(num_classes=100)` / `resnet8x4(num_classes=100)`: CIFAR `[batch, 3, 32, 32]` → raw logits. Compatible state-dict names/shapes with MDistiller's x4 basic-block models; no intermediate-feature return.
-- `train_epoch(model, loader, optimizer, loss_fn, device, *, teacher=None)`: existing supervised calls and return value are unchanged. With a teacher, the loss takes `(student_logits, teacher_logits, targets)`; teacher is frozen, run in eval/no-grad mode. Caller places both models on device.
-- Training now rejects non-scalar/non-finite losses, absent student gradients and non-finite gradient norm before optimizer.step. Finite gradients are not clipped. Both best and epoch-state checkpoints use atomic file replacement.
-- `evaluate(model, loader, device)`: inference with accuracy as fraction, example count and raw supervised cross_entropy. Non-finite validation losses raise an error. Caller places model on device.
-- `load_config(path)`: safe YAML mapping load only; it does not validate an experiment schema. `scripts/run_cifar100.validate_config(config)` separately validates CIFAR-100 settings, supported methods, bounded development runs and team agreement for formal baselines. A cross-experiment research schema is not implemented.
-- checkpoint helpers: model state plus config, CPU-safe load; smoke checkpoints are not resumable training checkpoints.
-- `src/checkpoint.py`: separate epoch-boundary training state, including optimizer/scheduler, Python/Torch RNG, shuffle generator and available accelerator RNG. Resume checks config, role, split/code hashes and referenced teacher artifacts, plus existence and SHA-256 of the previous best model before restoring state. The CIFAR-100 runner rechecks that best model before each teacher manifest, including the final manifest. CPU replay is tested with zero data-loader workers; cross-device/accelerator bitwise equivalence is not promised.
-- `cifar100_training_sets(root, validation_fraction, split_seed, download=False)`: training and deterministic validation subsets of the official training set plus index manifest. Test data is not opened. Download is opt-in.
-- `kd_loss(student, teacher, temperature)`: T²-scaled teacher-to-student KL, batch mean, no CE. Teacher logits are detached.
-- `dkd_components(student, teacher, targets, temperature, reduction="mean")`: independently normalized target-vs-rest and non-target terms; `reduction="none"` supports per-example decomposition checks. `dkd_loss(..., alpha=..., beta=..., temperature=...)` explicitly combines them. No implicit CE, coefficient defaults or warmup.
-- `model_cost(model)`: single CIFAR input; counts Conv2d/Linear MACs and reports 2 FLOPs/MAC, excluding bias/BN/ReLU/pooling. Preserves training flags and removes hooks.
-- `scripts/profile_cifar100.py`: bounded synthetic SGD timing at a selected batch size, after warmup; fresh JSON output with device and cost conventions. No dataset download or accuracy claims.
-- `StudentObjective`: explicitly weighted CE/KD/TCKD/NCKD/DKD with epoch-based distillation warmup and detached, sample-weighted component reporting. Unused loss fields are rejected.
-- `src/teacher.py`: verifies teacher file hashes, source configuration, architecture, data access, split and validation metadata. A teacher constructor preserves the student's CPU RNG. Brief/development teachers require explicit non-research permission in config and cannot enter formal baseline runs.
-- `scripts/run_cifar100.py`: shared CE/distillation assembly. Saves config, split, dependencies, code fingerprints, timings, memory, raw components, validation loss, best model and resumable state. Teacher CE jobs export teacher_manifest.json. Pilot is bounded to one epoch; development to at most five full epochs. --stop-after-epoch stops at an epoch boundary without changing the config. Resume rejects changed implementation files or teacher artifacts.
+| Experiment | Entry point | Model/data |
+| --- | --- | --- |
+| MNIST | `python -m experiments.mnist.run` | `src/models/mlp.py`, `src/data/mnist.py`; CPU-only preliminary/debug workflow |
+| CIFAR-10 reverse KD | `python -m scripts.run_cifar10` | `src/models/cifar_resnet.py`: ResNet20/56; `src/data/cifar10.py` |
+| CIFAR-100 KD/DKD | `python -m scripts.run_cifar100` | `src/models/resnet.py`: ResNet32x4/8x4; `src/data/cifar100.py` |
 
-Current configuration/status, loss definitions, target-device checks and teacher handoff are maintained once in the [CIFAR-100 guide](cifar100_week1.md). Final test-set evaluation and reduced-data pipelines remain future work.
+The CIFAR-10 entry selects `dataset_name="cifar10"` in shared CIFAR orchestration. The existing CIFAR-100 entry/default signatures remain compatible. MNIST has separate bounded experiment assembly but calls the same batch trainer, evaluator and KD implementation.
+
+## Contracts
+
+- Models return raw `[batch, classes]` logits. Standard-width CIFAR ResNet20/56 and x4 models are different architectures/checkpoint formats. MNIST includes the original small smoke MLP plus its explicit student/teacher classes.
+- Data loaders yield `(inputs, targets)`. CIFAR datasets return train/validation subsets plus a manifest; shared `src/data/splits.py` preserves the previous CIFAR-100 algorithm/hash. MNIST retains its existing split algorithm/manifest and returns an unevaluated test dataset. Official test data is not used for selection.
+- `train_epoch(model, loader, optimizer, loss_fn, device="cpu", *, teacher=None)` returns mean loss. Caller places models on device. Supervised loss takes `(logits, targets)`; distillation takes `(student_logits, teacher_logits, targets)`. Teacher is frozen/eval/no-grad. Invalid scalar loss/gradients stop before the optimizer update.
+- `evaluate(model, loader, device)` returns `accuracy` (0–1), `examples`, `cross_entropy`; invalid validation CE raises. `StudentObjective` supplies explicit CE/KD/TCKD/NCKD/DKD callbacks, warmup and raw component reports. Call `begin_epoch` each epoch. KD includes T² once, teacher-to-student KL and batch-mean reduction; CE is separate.
+- `load_config(path)` only loads a safe YAML mapping. Experiment validators reject unsupported or unknown fields. CIFAR accepts CE/KD for CIFAR-10 and all implemented components for CIFAR-100; provisional research configurations cannot launch. MNIST accepts debug/preliminary CPU pilots only. Different dataset schemas and epoch limits are deliberate; do not interchange configs.
+- `read_teacher_spec(config, *, dataset="cifar100", architecture="resnet32x4", num_classes=100)` validates source/hash/data access. `load_teacher(..., model_factory=None)` keeps old defaults and accepts the explicit CIFAR-10 factory. CIFAR-10 preprocessing must match; official teachers require complete training/validation. MNIST currently uses its own staged baseline metadata/checkpoint loader; do not feed those files into the CIFAR teacher loader.
+- `save_checkpoint`/`load_checkpoint` save model+config only. `src/checkpoint.py` additionally saves optimizer/scheduler, epoch metadata, Python/Torch RNG and loader generator; CIFAR resume verifies config, role, split/source/teacher identity and the referenced best model. MNIST checkpoints do not support full training resume. CPU replay is checked with zero workers; accelerator/cross-version bitwise equality is not promised.
+- Source fingerprints include shared dependencies. Implementation changes can invalidate old resumes; preserve old artifacts and use their matching source instead of disabling guards.
+- `model_cost` counts Conv2d/Linear MACs for one `[1,3,32,32]` input, reports 2 FLOPs/MAC and excludes bias/BN/ReLU/pooling. `scripts/profile_cifar100.py` times bounded synthetic batches only; not sustained training speed.
+
+## Where to look next
+
+Dataset-specific instructions belong in [reverse KD](../experiments/reverse_kd/README.md), [MNIST](../experiments/mnist/README.md), and the [CIFAR-100 guide](cifar100_week1.md). Shared fairness rules are in [experiment protocol](experiment_protocol.md). Interim plans, raw logs and validation reports stay under ignored outputs/. Final test-set evaluation and reduced-data experiments are still pending.

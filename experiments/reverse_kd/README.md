@@ -43,7 +43,7 @@ python -m scripts.smoke_cifar10_models --device cpu
 python -m scripts.check_cifar10_real_data --download
 ```
 
-该脚本运行CPU教师CE、CPU/MPS学生CE与KD，每次仅训练/验证各2个batch、batch=4；另用20张真实增强图片检查CPU恢复。已完成本机检查：161项测试通过，真实图片CE/KD与CPU恢复通过。小样本准确率/耗时不能代表正式效果或完整epoch速度；MPS不声称逐位重放。
+该脚本运行CPU教师CE、CPU/MPS学生CE与KD，每次仅训练/验证各2个batch、batch=4；另用20张真实增强图片检查CPU恢复。已完成本机真实图片CE/KD与CPU恢复检查；当前测试项数以执行结果为准。小样本准确率/耗时不能代表正式效果或完整epoch速度；MPS不声称逐位重放。
 
 ## 单独运行 CE / KD pilot
 
@@ -66,7 +66,7 @@ pilot教师只允许显式开启allow_unvalidated_teacher的非正式检查，�
 
 ## 正式实验前
 
-确认 `configs/cifar10/example.yaml` 中的划分、预处理、seed列表、优化器/调度、batch/epoch、KD温度/权重/warmup及教师质量要求；模板仍为provisional。CE/KD学生应匹配初始化、数据顺序/增强、更新预算和模型选择规则；教师eval/frozen/no-grad并只访问训练部分。共享KD使用 `T² KL(teacher || student)`、batch mean归约，CE/KD独立加权。
+确认 `configs/cifar10/baseline_reference.yaml` 中的划分、预处理、seed列表、优化器/调度、batch/epoch；模板为CE且仍为provisional，KD参数另按 `kd_pilot.yaml` 的字段结构制定正式配置。还需确认温度/权重/warmup及教师质量要求。CE/KD学生应匹配初始化、数据顺序/增强、更新预算和模型选择规则；教师eval/frozen/no-grad并只访问训练部分。共享KD使用 `T² KL(teacher || student)`、batch mean归约，CE/KD独立加权。
 
 待完成：有代表性的更长开发运行与速度测量、完整教师和配对多seed实验、CIFAR-100分量消融协议、最终测试集评估。
 

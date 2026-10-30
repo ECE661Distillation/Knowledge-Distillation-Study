@@ -91,7 +91,7 @@ per method. Preliminary pilots require the full 54,000/6,000 split and
 are capped at ten epochs / 30 minutes per method. Official test data is
 never evaluated by this entry point.
 
-After integrating PR #4, the complete code suite passes **122 tests**.
+The original PR #4 integration review recorded **122 passing tests**; the current suite may contain additional tests.
 Synthetic tests exercise shared KD value/gradient conventions, frozen
 teachers, staged checkpoint reuse and split verification, branch-independent
 execution/provenance, validation CE reporting, and non-formal labels for

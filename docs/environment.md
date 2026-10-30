@@ -24,4 +24,4 @@ The shared package set is validated on Apple Silicon macOS 14 or newer (arm64). 
 
 No datasets, experiment settings or existing environments are changed by creating this environment.
 
-Historical environment validation is retained in the [archive](../results/archive/README.md), with original Python/package versions and dates. It is implementation evidence, not formal experiment results. Run the checks above on the current checkout and target device before experiments; see the [CIFAR-100 guide](cifar100_week1.md) for configuration and reproducibility requirements.
+Store temporary environment checks under ignored outputs/; keep the original version/date when archiving them. Run the checks above on the current checkout and target device before experiments. Historical checks are not formal research results.

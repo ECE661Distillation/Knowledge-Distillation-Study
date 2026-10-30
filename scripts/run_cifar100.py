@@ -34,6 +34,16 @@ from src.utils import choose_device, load_config, save_checkpoint, seed_everythi
 
 def validate_config(config, *, dataset_name="cifar100"):
     """Research settings stay explicit; pilot values are not research defaults."""
+    def only(mapping, allowed, name):
+        if not isinstance(mapping, dict):
+            raise ValueError(f"{name} must be a mapping")
+        unknown = set(mapping) - set(allowed)
+        if unknown:
+            raise ValueError(f"Unknown {name} fields: {sorted(unknown)}")
+
+    only(config, ("status", "purpose", "seed", "device", "cpu_threads", "dataset", "model",
+                  "training", "loss", "output_directory", "pilot", "teacher_checkpoint",
+                  "teacher_manifest", "allow_unvalidated_teacher"), "config")
     def integer(value, name, minimum=0):
         if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
             raise ValueError(f"Set {name} explicitly to an integer >= {minimum}")
@@ -49,8 +59,14 @@ def validate_config(config, *, dataset_name="cifar100"):
     integer(config.get("seed"), "seed")
     integer(config.get("cpu_threads"), "cpu_threads", 1)
     dataset, training = config["dataset"], config["training"]
-    if dataset_name not in ("cifar100", "cifar10") or dataset["name"] != dataset_name:
+    if dataset_name not in ("cifar100", "cifar10"):
+        raise ValueError(f"Unsupported dataset: {dataset_name}")
+    dataset_fields = {"name", "root", "student_fraction", "teacher_fraction", "validation_fraction", "split_seed"}
+    only(dataset, dataset_fields | ({"preprocessing"} if dataset_name == "cifar10" else set()), "dataset")
+    only(training, ("batch_size", "epochs", "optimizer", "scheduler"), "training")
+    if dataset["name"] != dataset_name:
         raise ValueError(f"This runner expects {dataset_name}")
+    validate_loss_config(config["loss"])
     if dataset_name == "cifar10":
         from src.data.cifar10 import validate_preprocessing
         validate_preprocessing(dataset["preprocessing"])
@@ -61,13 +77,14 @@ def validate_config(config, *, dataset_name="cifar100"):
     if fraction >= 1:
         raise ValueError("validation_fraction must be < 1")
     integer(dataset["split_seed"], "dataset.split_seed")
+    for field in ("student_fraction", "teacher_fraction"):
+        number(dataset[field], f"dataset.{field}", positive=True)
     if dataset["student_fraction"] != 1.0 or dataset["teacher_fraction"] != 1.0:
         raise ValueError("Reduced-data runs are not implemented by the baseline runner")
     architectures = ({"teacher": "resnet32x4", "student": "resnet8x4"}
                      if dataset_name == "cifar100" else {"teacher": "resnet20", "student": "resnet56"})
     if config["model"] != architectures:
         raise ValueError("Expected agreed teacher/student architecture names")
-    validate_loss_config(config["loss"])
     if "allow_unvalidated_teacher" in config and not isinstance(config["allow_unvalidated_teacher"], bool):
         raise ValueError("allow_unvalidated_teacher must be a boolean")
     if config["purpose"] == "baseline" and config.get("allow_unvalidated_teacher"):
@@ -75,14 +92,17 @@ def validate_config(config, *, dataset_name="cifar100"):
     integer(training["batch_size"], "training.batch_size", 1)
     integer(training["epochs"], "training.epochs", 1)
     optimizer = training["optimizer"]
+    only(optimizer, ("name", "learning_rate", "weight_decay", "momentum"), "optimizer")
     if optimizer["name"] != "sgd":
         raise ValueError("Only SGD is currently supported")
     number(optimizer["learning_rate"], "learning_rate", positive=True)
     number(optimizer["weight_decay"], "weight_decay")
     number(optimizer["momentum"], "momentum")
     scheduler = training["scheduler"]
+    only(scheduler, ("name", "milestones", "gamma"), "scheduler")
     if scheduler["name"] not in ("none", "multistep"):
         raise ValueError("scheduler must be none or multistep")
+    only(scheduler, ("name", "milestones", "gamma") if scheduler["name"] == "multistep" else ("name",), "scheduler")
     if scheduler["name"] == "multistep":
         if not isinstance(scheduler["milestones"], list):
             raise ValueError("milestones must be an explicit list")
@@ -92,6 +112,7 @@ def validate_config(config, *, dataset_name="cifar100"):
     if config["purpose"] == "pilot":
         if training["epochs"] != 1:
             raise ValueError("Pilot runs are limited to one epoch")
+        only(config["pilot"], ("train_batches", "validation_batches"), "pilot")
         for name in ("train_batches", "validation_batches"):
             integer(config["pilot"][name], f"pilot.{name}", 1)
     elif config["purpose"] == "development":
