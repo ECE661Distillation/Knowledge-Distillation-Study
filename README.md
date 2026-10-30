@@ -36,7 +36,7 @@ python -m scripts.smoke
 - `scripts/`、`tests/`：运行入口、环境检查、CPU 测试；`experiments/` 按实验组织工作。
 - [MNIST](experiments/mnist/README.md)：模型、初步结果与运行入口。
 - [CIFAR-10 reverse KD](experiments/reverse_kd/README.md)：ResNet-20/56、数据加载、共享 CE/KD 入口与运行方法。
-- [CIFAR-100 协作与运行](docs/cifar100_week1.md)：NK/DZH 只需从这里查看配置、目标定义、教师交接。
+- [CIFAR-100 协作与运行](docs/cifar100.md)：NK/DZH 只需从这里查看配置、目标定义、教师交接。
 - [架构与接口](docs/architecture.md) · [实验协议](docs/experiment_protocol.md) · [环境维护](docs/environment.md)。
 
 CIFAR-100 流水线支持 CE/KD/DKD 与分量消融。正式训练参数须由团队共同确认；baseline 配置为 provisional 时，入口拒绝启动。MNIST 已有初步运行，CIFAR-10 已有开发入口；两者完整研究比较、减少数据和最终测试集评估仍待完成。

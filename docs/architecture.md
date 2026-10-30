@@ -24,4 +24,4 @@ The CIFAR-10 entry selects `dataset_name="cifar10"` in shared CIFAR orchestratio
 
 ## Where to look next
 
-Dataset-specific instructions belong in [reverse KD](../experiments/reverse_kd/README.md), [MNIST](../experiments/mnist/README.md), and the [CIFAR-100 guide](cifar100_week1.md). Shared fairness rules are in [experiment protocol](experiment_protocol.md). Interim plans, raw logs and validation reports stay under ignored outputs/. Final test-set evaluation and reduced-data experiments are still pending.
+Dataset-specific instructions belong in [reverse KD](../experiments/reverse_kd/README.md), [MNIST](../experiments/mnist/README.md), and the [CIFAR-100 guide](cifar100.md). Shared fairness rules are in [experiment protocol](experiment_protocol.md). Interim plans, raw logs and validation reports stay under ignored outputs/. Final test-set evaluation and reduced-data experiments are still pending.

@@ -50,7 +50,7 @@ def test_cifar10_reference_matches_schema_after_explicit_settings():
     validate_cifar10(config)
 
 
-@pytest.mark.parametrize("filename", ["debug", "week1"])
+@pytest.mark.parametrize("filename", ["debug", "pilot"])
 def test_mnist_classification_must_match_purpose(filename):
     config = load_config(f"configs/mnist/{filename}.yaml")
     config["result_classification"] = "formal"

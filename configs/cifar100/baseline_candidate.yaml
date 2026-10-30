@@ -21,4 +21,4 @@ training:
   optimizer: {name: sgd, learning_rate: 0.05, weight_decay: 0.0005, momentum: 0.9}
   scheduler: {name: multistep, milestones: [150, 180, 210], gamma: 0.1}
 loss: {name: ce, ce_weight: 1.0}
-output_directory: outputs/week1-baselines-s42
+output_directory: outputs/cifar100-baselines-s42

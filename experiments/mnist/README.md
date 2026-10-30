@@ -1,4 +1,4 @@
-# Yanpei — MNIST Week 1 preliminary pilots
+# Yanpei — MNIST preliminary pilots
 
 ## Historical preliminary results
 
@@ -16,8 +16,10 @@ The official 10,000-example test set has not been evaluated.
 KD adds one correct validation example (+0.0167 percentage points).
 One seed does not establish a stable benefit. No parameter search was run.
 
-Small summaries: [CSV](../../results/mnist_week1_s42.csv) and
-[historical provenance/model manifest](../../results/mnist_week1_s42_manifest.json).
+Small summaries: [CSV](../../results/mnist_pilot_s42_20261027.csv) and
+[historical provenance/model manifest](../../results/mnist_pilot_s42_20261027_manifest.json).
+文件已按用途与日期重命名；历史 CSV/manifest 内的 `configs/mnist/week1.yaml`、旧运行路径和校验值保持原样，表示当时真实来源。当前对应配置是 `configs/mnist/pilot.yaml`，配置内容未变。不要据此重命名已有运行目录或重写历史来源。
+
 All CSV rows are preliminary; accuracy is a fraction. FLOPs count only
 linear forward work at two FLOPs per MAC, excluding bias, activations,
 dropout and training.
@@ -42,7 +44,7 @@ main: Yanpei's development work remains on `yanpei-dev`.
 
 ## Pilot configuration
 
-`configs/mnist/week1.yaml` is `purpose: pilot`, `status: provisional`,
+`configs/mnist/pilot.yaml` is `purpose: pilot`, `status: provisional`,
 `result_classification: preliminary`, and `formal_result: false`.
 Formal settings will be agreed jointly by the team before full research
 experiments. This runner rejects formal classifications rather than
@@ -75,8 +77,8 @@ Completed pilots should not be repeated automatically.
 ```sh
 python -m pytest -q -p no:cacheprovider
 python -m experiments.mnist.run --config configs/mnist/debug.yaml
-python -m experiments.mnist.run --config configs/mnist/week1.yaml --methods student teacher
-python -m experiments.mnist.run --config configs/mnist/week1.yaml --methods kd --teacher-run "outputs/BASELINE_RUN_ID"
+python -m experiments.mnist.run --config configs/mnist/pilot.yaml --methods student teacher
+python -m experiments.mnist.run --config configs/mnist/pilot.yaml --methods kd --teacher-run "outputs/BASELINE_RUN_ID"
 ```
 
 Replace BASELINE_RUN_ID with the directory from the new baseline stage.
