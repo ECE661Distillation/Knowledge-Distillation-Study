@@ -35,7 +35,11 @@ Recover mistakes: `git restore --staged <file>` unstages while keeping edits. Be
 
 GitHub Desktop alternatives: Clone repository → Current Branch/New Branch → select intended changed files → Commit → Publish branch → Create Pull Request. Fetch origin/Pull updates synchronizes main. Branch → Merge into current branch updates your development branch. Conflicts still require inspecting the intended content.
 
+Optional editor aid: [Git Graph by mhutchie](https://marketplace.visualstudio.com/items?itemName=mhutchie.git-graph), extension ID mhutchie.git-graph. Open Git Graph: View Git Graph to inspect branches/diffs; fetch first. Select the ece661-kd Python interpreter for running code.
+
 ## Main protection (verify in GitHub)
-Target: Settings → Rules → Rulesets → New branch ruleset → name main-review → Enforcement Active → target default branch or main → require pull request, 1 approval, block force pushes/deletions, and require status check `tests` after its first successful workflow run. Allow required merge methods; avoid admin bypass when feasible. Save and verify the rule is Active. Private repository plan limits may prevent enforcement; then retain the same workflow by team agreement. Setup completion report states whether this was actually enabled.
+Target: Settings → Rules → Rulesets → New branch ruleset → name main-review → Enforcement Active → target default branch or main → require pull request, 1 approval, block force pushes/deletions, and require status check `tests` after its first successful workflow run. Allow required merge methods; avoid admin bypass when feasible. Save and verify the rule is Active. Private repository plan limits may prevent enforcement; then retain the same workflow by team agreement. The recorded setup result follows; verify current settings in GitHub.
 
 Setup attempt: GitHub rejected enabling main protection with HTTP 403: this private repository requires a plan upgrade or public visibility. No protection is active from this setup; keep the repository private and use teammate review by agreement. The owner can upgrade and follow the steps above later.
+
+CI setup record (2026-10-26): workflow activation was blocked by the OAuth workflow scope. The template is [github-actions-tests.yml.example](github-actions-tests.yml.example). An authorized member can copy it to .github/workflows/tests.yml and submit a PR; until activated and passing, use local checks. No repository visibility or subscription was changed.

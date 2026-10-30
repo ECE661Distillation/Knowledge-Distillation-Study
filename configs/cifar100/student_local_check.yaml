@@ -1,0 +1,26 @@
+# DZH local development check: one COMPLETE epoch over the proposed 45k/5k split.
+# Not a formal baseline or a validated teacher. Pilot checkpoints cannot be resumed.
+# At 10% validation, batch 64: ceil(45000/64)=704, ceil(5000/64)=79.
+status: provisional
+purpose: pilot
+seed: 42
+device: mps
+cpu_threads: 2
+dataset:
+  name: cifar100
+  root: data
+  student_fraction: 1.0
+  teacher_fraction: 1.0
+  validation_fraction: 0.1
+  split_seed: 42
+model:
+  teacher: resnet32x4
+  student: resnet8x4
+training:
+  batch_size: 64
+  epochs: 1
+  optimizer: {name: sgd, learning_rate: 0.05, weight_decay: 0.0005, momentum: 0.9}
+  scheduler: {name: none}
+loss: {name: ce}
+pilot: {train_batches: 704, validation_batches: 79}
+output_directory: outputs

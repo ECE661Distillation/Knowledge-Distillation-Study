@@ -1,15 +1,23 @@
 # Experiment protocol
 
-Before real runs, agree all null research config values. Example seeds and model names are provisional. Version split and subset index manifests with checksums. Create validation only from training data, keep it fixed within each dataset, and reserve official test sets for final evaluation. Select settings on validation, never on test.
+Before formal runs, jointly confirm all research settings. A provisional template or pilot value is not agreement. Use a committed, clean implementation and preserve each run's exact configuration.
 
-Within comparisons match student architecture, optimizer, scheduler, batch size, epochs, augmentation, seed set and evaluation procedure; vary only declared factors. Use several agreed seeds and report per-seed outcomes plus mean and standard deviation. Do not invent results.
+## Fair comparisons
 
-MNIST: supervised vs KD, temperatures 1/4/8/20, and missing-class transfer data. Specify which class is omitted, whether CE sees it, and evaluate all test classes plus per-class results. CIFAR-10: ResNet-20 teacher → ResNet-56 student vs supervised ResNet-56. CIFAR-100: ResNet-32x4 → ResNet-8x4; CE, KD, TCKD-only, NCKD-only and full DKD with explicitly defined coefficients.
+- Create fixed validation splits only from training data; share index manifests/checksums. Official test sets are reserved for final evaluation, never hyperparameter selection.
+- Match student architecture, optimizer, schedule, batch size, epochs, augmentation, seed set and evaluation within controlled comparisons; vary only declared factors.
+- Target three agreed seeds for central CIFAR-100 CE/KD/DKD comparisons; report each outcome, mean and standard deviation. Keep pilots separate from research results.
+- Record accuracy, parameters, inference FLOPs with tool/input conventions, and training curves. Explain deviations from references and optimization-step differences.
 
-For reduced data, select 50% from the fixed training portion after validation separation; share exact subset indices across methods. Teacher retains 100% of that training portion, never validation/test access for fitting. Record separate teacher and student data manifests.
+## Study-specific controls
 
-Use run IDs such as `cifar100-dkd-s42-YYYYMMDDTHHMMSS`. Under outputs/<run-id>/ save resolved config, split/subset checksums, seed, git commit and dirty status, dependency versions, device, logs, checkpoint origin/checksum and metrics. Record accuracy, parameter counts and FLOPs with tool/input-shape conventions, plus training curves. No real run logger is implemented yet.
+- MNIST: supervised/KD, T=1/4/8/20, missing-class transfer data. Specify omitted class and CE access; evaluate all classes and per-class/confusion results.
+- CIFAR-10: ResNet-20 teacher → ResNet-56 student versus supervised ResNet-56.
+- CIFAR-100: ResNet-32x4 → ResNet-8x4; CE, KD, TCKD-only, NCKD-only and full DKD. Shared objectives, configs, teacher and resume rules are in the [CIFAR-100 guide](cifar100_week1.md).
+- Reduced data: select 50% from the fixed training portion after validation separation, using identical subsets across methods. Teacher retains 100% of that training portion and no validation/test fitting access. Record both access manifests.
 
-Keep datasets in data/, checkpoints in checkpoints/, logs/config snapshots in outputs/. These directories are ignored. Small reviewed CSV summaries belong in results/ using results/schema.csv. Never delete other runs.
+## Records and sharing
 
-Share teacher checkpoints using a team-approved private Drive folder or equivalent outside Git. Record file URL/access instructions, SHA-256, architecture, dataset/split manifest, training config, seed, commit and validation metrics in the PR or a small manifest. Verify hash and model compatibility before reuse. No checkpoint has been uploaded by setup.
+Use unique run IDs. Save resolved config, split/subset hashes, seed, commit/dirty state, dependency/device versions, logs, checkpoint origins/hashes and metrics under outputs/<run-id>/. Keep datasets, checkpoints and raw outputs out of Git; only small reviewed summaries belong in results/ (CSV schema: results/schema.csv). Never delete other runs or a checkpoint still referenced by a resumed run.
+
+Share validated teacher checkpoints through team-approved private storage, with upload permission and provenance; verify hashes and quality before reuse. File compatibility is not a quality check. No runtime, API budget, dataset access or agreed protocol may change silently.

@@ -11,7 +11,7 @@ python -m pip check
 python -m pytest -q
 python -m scripts.smoke
 ```
-For later sessions, only activate the environment. In VS Code/Codex select the Python interpreter inside the ece661-kd Conda environment. If `conda activate` is unavailable, run `conda init zsh`, reopen Terminal, and try again. Exit old .venv sessions with `deactivate` before activating Conda.
+For later sessions, only activate the environment. In VS Code/Cursor/Codex select the Python interpreter inside the ece661-kd Conda environment. If `conda activate` is unavailable, run `conda init zsh`, reopen Terminal, and try again. Exit old .venv sessions with `deactivate` before activating Conda.
 
 After pulling a dependency change, create a fresh environment under a new name to avoid stale packages:
 ```sh
@@ -24,4 +24,4 @@ The shared package set is validated on Apple Silicon macOS 14 or newer (arm64). 
 
 No datasets, experiment settings or existing environments are changed by creating this environment.
 
-Validation on 2026-10-26: Conda creation succeeded, package pins matched, pip check passed, 3 pytest tests passed, and synthetic smoke/checkpoint round trip passed. MPS was available; training verification ran on CPU.
+Historical environment validation is retained in the [archive](../results/archive/README.md), with original Python/package versions and dates. It is implementation evidence, not formal experiment results. Run the checks above on the current checkout and target device before experiments; see the [CIFAR-100 guide](cifar100_week1.md) for configuration and reproducibility requirements.
