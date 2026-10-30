@@ -1,5 +1,6 @@
 import json
 import random
+from pathlib import Path
 import pytest
 import torch
 from PIL import Image
@@ -10,7 +11,7 @@ from src.data.cifar100 import cifar100_training_sets, save_manifest, split_manif
 from src.models import resnet8x4, resnet32x4
 from src.profiling import model_cost
 from src.train import train_epoch
-from src.utils import load_config, seed_everything
+from src.utils import load_config, seed_everything, sha256_file
 
 
 @pytest.fixture(autouse=True)
@@ -169,6 +170,18 @@ def test_reference_config_cannot_accidentally_launch_full_training():
     runner.validate_config(config)
 
 
+def test_candidate_baseline_requires_team_agreement_before_dataset_access(monkeypatch):
+    path = "configs/cifar100/baseline_candidate.yaml"
+    assert load_config(path)["status"] == "provisional"
+
+    def unexpected_dataset(*args, **kwargs):
+        pytest.fail("Provisional baselines must fail before dataset access")
+
+    monkeypatch.setattr(runner, "cifar100_training_sets", unexpected_dataset)
+    with pytest.raises(ValueError, match="Agree baseline settings"):
+        runner.run(path, "teacher", download=True)
+
+
 def test_flop_convention_and_model_modes_are_preserved():
     model = torch.nn.Sequential(torch.nn.Conv2d(3, 2, 3), torch.nn.Flatten(),
                                 torch.nn.Linear(1800, 5))
@@ -323,3 +336,87 @@ def test_distillation_resume_continues_warmup_at_the_original_epoch(small_shared
     rows = [json.loads(line) for line in (resumed / "metrics.jsonl").read_text().splitlines()]
     assert [row["epoch"] for row in rows] == [2, 3]
     assert [row["distillation_warmup_factor"] for row in rows] == pytest.approx([2 / 3, 1.])
+
+
+@pytest.mark.parametrize("role", ["teacher", "student"])
+@pytest.mark.parametrize("damage", ["missing", "corrupted"])
+def test_resume_rejects_unusable_previous_best_before_training(
+        small_shared_pipeline, monkeypatch, role, damage):
+    import yaml
+    config, directory = small_shared_pipeline
+    config["purpose"] = "development"
+    config["training"]["epochs"] = 2
+    path = directory / "config.yaml"
+    path.write_text(yaml.safe_dump(config))
+    first = runner.run(path, role, stop_after_epoch=1)
+    best = first / "best.pt"
+    if damage == "missing":
+        best.unlink()
+    else:
+        best.write_bytes(b"corrupted checkpoint")
+    previous_outputs = set((directory / "outputs").iterdir())
+
+    def unexpected_training(*args, **kwargs):
+        pytest.fail("Invalid best checkpoint must fail before training")
+
+    monkeypatch.setattr(runner, "train_epoch", unexpected_training)
+    message = "does not exist" if damage == "missing" else "SHA-256 mismatch"
+    with pytest.raises(ValueError, match=message):
+        runner.run(path, role, resume=first / "last.pt")
+    assert set((directory / "outputs").iterdir()) == previous_outputs
+
+
+@pytest.mark.parametrize("resumed", [False, True])
+@pytest.mark.parametrize("damage", ["missing", "corrupted"])
+def test_teacher_rechecks_best_before_final_manifest(
+        small_shared_pipeline, monkeypatch, resumed, damage):
+    import yaml
+    config, directory = small_shared_pipeline
+    config["purpose"] = "development"
+    config["training"]["epochs"] = 2
+    path = directory / "config.yaml"
+    path.write_text(yaml.safe_dump(config))
+    # Keep epoch one's best even when the second epoch completes successfully.
+    monkeypatch.setattr(runner, "evaluate", lambda *args: {
+        "accuracy": 0.5, "cross_entropy": 4.0, "examples": 4})
+    first = runner.run(path, "teacher", stop_after_epoch=1) if resumed else None
+    original_save = runner.save_training_state
+
+    def damage_best_after_final_state(*args, **metadata):
+        original_save(*args, **metadata)
+        if metadata["epoch"] == 2:
+            best = Path(metadata["best_checkpoint"]["path"])
+            if damage == "missing":
+                best.unlink()
+            else:
+                best.write_bytes(b"corrupted after resume validation")
+
+    monkeypatch.setattr(runner, "save_training_state", damage_best_after_final_state)
+    message = "does not exist" if damage == "missing" else "SHA-256 mismatch"
+    with pytest.raises(ValueError, match=message):
+        runner.run(path, "teacher", resume=first / "last.pt" if resumed else None)
+    failed = next(p for p in (directory / "outputs").iterdir() if p != first)
+    assert torch.load(failed / "last.pt", weights_only=True)["metadata"]["epoch"] == 2
+    manifest_path = failed / "teacher_manifest.json"
+    if manifest_path.exists():
+        assert not json.loads(manifest_path.read_text())["training_complete"]
+    assert not (failed / "summary.json").exists()
+
+
+def test_resumed_teacher_can_publish_valid_best_from_previous_directory(
+        small_shared_pipeline, monkeypatch):
+    import yaml
+    config, directory = small_shared_pipeline
+    config["purpose"] = "development"
+    config["training"]["epochs"] = 2
+    path = directory / "config.yaml"
+    path.write_text(yaml.safe_dump(config))
+    monkeypatch.setattr(runner, "evaluate", lambda *args: {
+        "accuracy": 0.5, "cross_entropy": 4.0, "examples": 4})
+    first = runner.run(path, "teacher", stop_after_epoch=1)
+    resumed = runner.run(path, "teacher", resume=first / "last.pt")
+    manifest = json.loads((resumed / "teacher_manifest.json").read_text())
+    assert manifest["training_complete"] and manifest["completed_epochs"] == 2
+    assert manifest["best_epoch"] == 1
+    assert manifest["checkpoint_path"] == str((first / "best.pt").resolve())
+    assert manifest["checkpoint_sha256"] == sha256_file(first / "best.pt")

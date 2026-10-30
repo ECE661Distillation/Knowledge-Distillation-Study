@@ -24,4 +24,4 @@ The shared package set is validated on Apple Silicon macOS 14 or newer (arm64). 
 
 No datasets, experiment settings or existing environments are changed by creating this environment.
 
-Validation records (2026-10-26/27): the initial setup passed 3 CPU tests/smoke; the shared CIFAR-100 implementation later passed all 72 tests, dependency checks and bounded MPS CE/KD/DKD checks. Python/package pins and all 17 native Conda archives matched. See [evidence](../results/team_environment_recheck_20261026.json); per-experiment status is kept in the [CIFAR-100 guide](cifar100_week1.md).
+Historical environment validation is retained in the [archive](../results/archive/README.md), with original Python/package versions and dates. It is implementation evidence, not formal experiment results. Run the checks above on the current checkout and target device before experiments; see the [CIFAR-100 guide](cifar100_week1.md) for configuration and reproducibility requirements.

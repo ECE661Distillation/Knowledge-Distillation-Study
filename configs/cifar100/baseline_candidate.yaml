@@ -1,7 +1,6 @@
-# First-seed CE baseline approved on 2026-10-27, per Zhonghan relaying Ke confirmation.
-# See results/week1_protocol_confirmation_20261027.json. Filename retained for PR links.
-# This approval does not cover later KD/DKD coefficients, additional seeds or cloud spend.
-status: agreed
+# Candidate CE settings for team discussion; finalize all formal settings together.
+# Formal training is blocked until the team agrees and sets status: agreed.
+status: provisional
 purpose: baseline
 seed: 42
 device: mps

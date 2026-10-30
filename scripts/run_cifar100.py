@@ -17,7 +17,7 @@ from pathlib import Path
 import torch
 import yaml
 from torch.utils.data import DataLoader
-from src.checkpoint import load_training_state, save_training_state
+from src.checkpoint import load_training_state, save_training_state, validate_best_checkpoint
 from src.data.cifar100 import cifar100_training_sets, save_manifest
 from src.evaluate import evaluate
 from src.models import resnet8x4, resnet32x4
@@ -245,6 +245,7 @@ def run(config_path, role, *, download=False, resume=None, stop_after_epoch=None
                                     "git_status": metadata["git_status"], "device": str(device),
                                     "torch": str(torch.__version__), "run_id": run_id})
         if role == "teacher":
+            validate_best_checkpoint(best_origin)
             teacher_manifest = {
                 "version": 1, "role": "teacher", "architecture": "resnet32x4",
                 "dataset": "cifar100", "num_classes": 100, "config": config,

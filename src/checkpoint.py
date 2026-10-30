@@ -1,7 +1,23 @@
 """Epoch-boundary training state, separate from the original smoke checkpoint API."""
 import random
+from pathlib import Path
 import torch
-from src.utils import atomic_torch_save
+from src.utils import atomic_torch_save, sha256_file
+
+
+def validate_best_checkpoint(best_checkpoint):
+    """Verify a saved best-model reference, including across resumed run directories."""
+    if (not isinstance(best_checkpoint, dict)
+            or not isinstance(best_checkpoint.get("path"), str)
+            or not best_checkpoint["path"]
+            or not isinstance(best_checkpoint.get("sha256"), str)
+            or not best_checkpoint["sha256"]):
+        raise ValueError("Missing best checkpoint path or SHA-256")
+    path = Path(best_checkpoint["path"])
+    if not path.is_file():
+        raise ValueError(f"Best checkpoint does not exist: {path}")
+    if sha256_file(path) != best_checkpoint["sha256"]:
+        raise ValueError(f"Best checkpoint SHA-256 mismatch: {path}")
 
 
 def save_training_state(path, model, optimizer, scheduler, generator, **metadata):
@@ -31,6 +47,8 @@ def load_training_state(path, model, optimizer, scheduler, generator, *, expecte
     for key, value in expected.items():
         if metadata.get(key) != value:
             raise ValueError(f"Resume checkpoint has mismatched {key}")
+    if "best_accuracy" in metadata or "best_checkpoint" in metadata:
+        validate_best_checkpoint(metadata.get("best_checkpoint"))
     if (scheduler is None) != (state["scheduler"] is None):
         raise ValueError("Resume scheduler differs")
     model.load_state_dict(state["model"])

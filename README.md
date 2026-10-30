@@ -32,11 +32,11 @@ python -m scripts.smoke
 ## 代码与文档入口
 
 - `src/`：共享模型、数据、损失、训练/评估及检查点工具；实验不复制训练循环。
-- `configs/`：可执行开发配置、已确认首组 CE 配置和待定研究模板。
+- `configs/`：可执行开发配置和待团队共同确认的 CE/KD/DKD 研究模板。
 - `scripts/`、`tests/`：运行入口、环境检查、CPU 测试；`experiments/` 按实验组织工作。
 - [CIFAR-100 协作与运行](docs/cifar100_week1.md)：NK/DZH 只需从这里查看配置、目标定义、教师交接和验证证据。
 - [架构与接口](docs/architecture.md) · [实验协议](docs/experiment_protocol.md) · [环境维护](docs/environment.md)。
 
-CIFAR-100 流水线已实现，完整正式基线尚未完成。当前按用户要求停止训练，仅交付共享代码/配置供 review；已有教师断点保留，学生未启动。MNIST/CIFAR-10 完整研究流水线、减少数据和最终测试集评估仍待完成。
+CIFAR-100 流水线支持 CE/KD/DKD 与分量消融。正式训练参数须由团队共同确认；baseline 配置为 provisional 时，入口拒绝启动。MNIST/CIFAR-10 完整研究流水线、减少数据和最终测试集评估仍待完成。
 
 `data/`、`checkpoints/`、`outputs/` 是被忽略的本地文件；`results/` 仅存小型验证摘要。不要提交数据集、权重、密钥或原始运行日志。CUDA 需目标机预检，当前 runner 不支持 TPU；付费资源和实际权重外部上传均需确认。
