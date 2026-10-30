@@ -1,5 +1,7 @@
 # Design template only; research runner not implemented. null values require team agreement.
 status: provisional
+purpose: baseline
+cpu_threads: 1
 seed: 42
 device: cpu
 dataset:
@@ -9,7 +11,7 @@ dataset:
   teacher_fraction: 1.0
   validation_fraction: null
   split_seed: 42
-  subset_seed: 42
+  preprocessing: {mean: null, std: null, augment: null}
 model:
   teacher: resnet20
   student: resnet56
@@ -17,13 +19,12 @@ teacher_checkpoint: null
 training:
   batch_size: null
   epochs: null
-  optimizer: {name: null, learning_rate: null, weight_decay: null}
-  scheduler: {name: null, parameters: {}}
+  optimizer: {name: null, learning_rate: null, weight_decay: null, momentum: null}
+  scheduler: {name: null, milestones: null, gamma: null}
 loss:
-  name: null # ce, kd, tckd, nckd, dkd
+  name: null # ce or kd; include only fields used by the chosen loss
   temperature: null
   ce_weight: null
   kd_weight: null
-  tckd_weight: null
-  nckd_weight: null
+  warmup_epochs: null
 output_directory: outputs

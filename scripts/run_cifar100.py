@@ -1,4 +1,7 @@
-"""CIFAR-100 supervised/distillation runs with bounded local development checks.
+"""Shared CIFAR run orchestration; default CLI remains CIFAR-100.
+
+CIFAR-10 uses the same epoch loop through scripts.run_cifar10; dataset/model
+selection is explicit and existing CIFAR-100 callers retain their defaults.
 
 No automatic test-set evaluation or cloud resource provisioning.
 """
@@ -29,7 +32,7 @@ from src.train import train_epoch
 from src.utils import choose_device, load_config, save_checkpoint, seed_everything, sha256_file
 
 
-def validate_config(config):
+def validate_config(config, *, dataset_name="cifar100"):
     """Research settings stay explicit; pilot values are not research defaults."""
     def integer(value, name, minimum=0):
         if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
@@ -46,8 +49,13 @@ def validate_config(config):
     integer(config.get("seed"), "seed")
     integer(config.get("cpu_threads"), "cpu_threads", 1)
     dataset, training = config["dataset"], config["training"]
-    if dataset["name"] != "cifar100":
-        raise ValueError("This runner supports CIFAR-100 only")
+    if dataset_name not in ("cifar100", "cifar10") or dataset["name"] != dataset_name:
+        raise ValueError(f"This runner expects {dataset_name}")
+    if dataset_name == "cifar10":
+        from src.data.cifar10 import validate_preprocessing
+        validate_preprocessing(dataset["preprocessing"])
+        if config["loss"]["name"] not in ("ce", "kd"):
+            raise ValueError("Reverse KD currently supports ce and kd only")
     fraction = dataset["validation_fraction"]
     number(fraction, "dataset.validation_fraction", positive=True)
     if fraction >= 1:
@@ -55,7 +63,9 @@ def validate_config(config):
     integer(dataset["split_seed"], "dataset.split_seed")
     if dataset["student_fraction"] != 1.0 or dataset["teacher_fraction"] != 1.0:
         raise ValueError("Reduced-data runs are not implemented by the baseline runner")
-    if config["model"] != {"teacher": "resnet32x4", "student": "resnet8x4"}:
+    architectures = ({"teacher": "resnet32x4", "student": "resnet8x4"}
+                     if dataset_name == "cifar100" else {"teacher": "resnet20", "student": "resnet56"})
+    if config["model"] != architectures:
         raise ValueError("Expected agreed teacher/student architecture names")
     validate_loss_config(config["loss"])
     if "allow_unvalidated_teacher" in config and not isinstance(config["allow_unvalidated_teacher"], bool):
@@ -103,9 +113,9 @@ def _synchronize(device):
         torch.mps.synchronize()
 
 
-def run(config_path, role, *, download=False, resume=None, stop_after_epoch=None):
+def run(config_path, role, *, download=False, resume=None, stop_after_epoch=None, dataset_name="cifar100"):
     config = load_config(config_path)
-    validate_config(config)
+    validate_config(config, dataset_name=dataset_name)
     if role not in ("teacher", "student"):
         raise ValueError("role must be teacher or student")
     method = config["loss"]["name"]
@@ -123,11 +133,25 @@ def run(config_path, role, *, download=False, resume=None, stop_after_epoch=None
     device = choose_device(config["device"])
     # Crash early if unavailable or unsupported; no silent device fallback.
     torch.zeros(1, device=device)
-    teacher_spec = read_teacher_spec(config) if method != "ce" else None
+    if dataset_name == "cifar10":
+        from src.models.cifar_resnet import resnet20, resnet56
+        from src.data.cifar10 import cifar10_training_sets
+        teacher_factory, student_factory = resnet20, resnet56
+        teacher_options = {"dataset": "cifar10", "architecture": "resnet20", "num_classes": 10}
+    else:
+        teacher_factory, student_factory = resnet32x4, resnet8x4
+        teacher_options = {}
+    teacher_spec = read_teacher_spec(config, **teacher_options) if method != "ce" else None
     dataset = config["dataset"]
-    training_set, validation_set, manifest = cifar100_training_sets(
-        dataset["root"], dataset["validation_fraction"], dataset["split_seed"], download
-    )
+    if dataset_name == "cifar10":
+        training_set, validation_set, manifest = cifar10_training_sets(
+            dataset["root"], dataset["validation_fraction"], dataset["split_seed"], download,
+            preprocessing=dataset["preprocessing"],
+        )
+    else:
+        training_set, validation_set, manifest = cifar100_training_sets(
+            dataset["root"], dataset["validation_fraction"], dataset["split_seed"], download
+        )
     split_path = Path(dataset["root"]) / "splits" / f"{manifest['sha256']}.json"
     save_manifest(split_path, manifest)
     generator = torch.Generator().manual_seed(config["seed"])
@@ -137,10 +161,10 @@ def run(config_path, role, *, download=False, resume=None, stop_after_epoch=None
     val_loader = DataLoader(validation_set, batch_size=config["training"]["batch_size"],
                             shuffle=False, num_workers=0,
                             generator=torch.Generator().manual_seed(config["seed"]))
-    factory = resnet32x4 if role == "teacher" else resnet8x4
+    factory = teacher_factory if role == "teacher" else student_factory
     model = factory().to(device)
     cost = model_cost(model)
-    teacher = (load_teacher(teacher_spec, manifest, device, len(validation_set))
+    teacher = (load_teacher(teacher_spec, manifest, device, len(validation_set), model_factory=teacher_factory)
                if teacher_spec else None)
     objective = StudentObjective(config["loss"])
     training = config["training"]
@@ -154,7 +178,8 @@ def run(config_path, role, *, download=False, resume=None, stop_after_epoch=None
         optimizer, milestones=schedule["milestones"], gamma=schedule["gamma"]
     )
     identity = {"config": config, "role": role, "split_sha256": manifest["sha256"],
-                "training_code_sha256": training_code_digest()}
+                "training_code_sha256": (training_code_digest() if dataset_name == "cifar100"
+                                         else training_code_digest(dataset_name))}
     if teacher_spec:
         identity.update(teacher_sha256=teacher_spec["sha256"],
                         teacher_manifest_sha256=teacher_spec["manifest_sha256"])
@@ -170,7 +195,7 @@ def run(config_path, role, *, download=False, resume=None, stop_after_epoch=None
     if end_epoch <= start_epoch:
         raise ValueError("stop_after_epoch must be later than the resumed epoch")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    run_id = f"cifar100-{role}-{method}-{config['purpose']}-s{config['seed']}-{stamp}"
+    run_id = f"{dataset_name}-{role}-{method}-{config['purpose']}-s{config['seed']}-{stamp}"
     output = Path(config["output_directory"]) / run_id
     output.mkdir(parents=True, exist_ok=False)
     metadata = {
@@ -247,8 +272,8 @@ def run(config_path, role, *, download=False, resume=None, stop_after_epoch=None
         if role == "teacher":
             validate_best_checkpoint(best_origin)
             teacher_manifest = {
-                "version": 1, "role": "teacher", "architecture": "resnet32x4",
-                "dataset": "cifar100", "num_classes": 100, "config": config,
+                "version": 1, "role": "teacher", "architecture": config["model"]["teacher"],
+                "dataset": dataset_name, "num_classes": 100 if dataset_name == "cifar100" else 10, "config": config,
                 "purpose": config["purpose"], "split_sha256": manifest["sha256"],
                 "checkpoint_path": best_origin["path"], "checkpoint_sha256": best_origin["sha256"],
                 "best_epoch": best_origin["epoch"], "completed_epochs": epoch,

@@ -23,7 +23,7 @@ DKD 不属于本实验的首轮主比较。ResNet-20/56 使用 CIFAR 标准宽�
 
 ## 尚待确认的参数（不是正式运行配置）
 
-现有 `configs/cifar10/example.yaml` 仍为设计模板，不能直接运行。今天不填写未经确认的最终超参数。
+正式 `configs/cifar10/example.yaml` 仍为设计模板，不能直接运行。新增 `ce_pilot.yaml` / `kd_pilot.yaml` 只用于少量batch接线，其参数不属于正式协议。
 
 | 项目 | 当前状态 | 确认时记录 |
 | --- | --- | --- |
@@ -47,6 +47,8 @@ PR #4 当前 KD 实现为 `T² * KL(teacher || student)`，按 batch mean 归约
 
 运行数据、权重和日志保存在被忽略的 data/、checkpoints/、outputs/。只提交小型摘要和复现说明；禁止覆盖其他运行。
 
-## 今日进度（2026-10-26）
+## 当前进度（2026-10-29）
 
-已完成三组比较方案、公平性约束、待定参数表，以及 [共享接口对照](../../docs/reverse_kd_interfaces.md)。现已实现独立 ResNet-20/56、模型测试及 `python -m scripts.smoke_cifar10_models` 合成数据检查命令；尚无真实 CIFAR-10 数据入口、KD训练结果或已达成的队友确认。下一步准备 CIFAR-10 数据接入，按共享接口计划协作。
+已合入最新main，保留ResNet20/56；新增CIFAR-10训练/验证数据、pilot配置与薄入口，复用共享CIFAR运行器、训练/评估、KD、教师校验、恢复与记录。详细文件责任、兼容性变化和运行步骤见 [CIFAR-10接入说明](../../docs/cifar10_pipeline.md)。
+
+CPU/MPS接线使用构造图片验证，不是正式实验结果；真实数据尚未下载/训练。正式超参数、完整教师、多seed比较和最终测试评估仍待完成。旧[接口对照](../../docs/reverse_kd_interfaces.md)与[团队周计划](../../docs/team_execution_plan.md)是10/26规划记录，最新实现状态以本说明为准。

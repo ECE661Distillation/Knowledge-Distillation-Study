@@ -34,11 +34,11 @@ python -m scripts.smoke
 - `src/`：共享模型、数据、损失、训练/评估及检查点工具；实验不复制训练循环。
 - `configs/`：可执行开发配置和待团队共同确认的 CE/KD/DKD 研究模板。
 - `scripts/`、`tests/`：运行入口、环境检查、CPU 测试；`experiments/` 按实验组织工作。
-- [CIFAR-10 reverse KD](experiments/reverse_kd/README.md)：ResNet-20/56 模型与合成检查已实现，见[模型说明](docs/cifar10_models.md)。
+- [CIFAR-10 reverse KD](experiments/reverse_kd/README.md)：ResNet-20/56、数据加载与共享CE/KD入口已接通，见[接入说明](docs/cifar10_pipeline.md)和[模型说明](docs/cifar10_models.md)。
 - [本周分工与执行方案](docs/team_execution_plan.md)：责任与接口分工的规划记录；最新状态以各实验 README 为准。
 - [CIFAR-100 协作与运行](docs/cifar100_week1.md)：NK/DZH 只需从这里查看配置、目标定义、教师交接和验证证据。
 - [架构与接口](docs/architecture.md) · [实验协议](docs/experiment_protocol.md) · [环境维护](docs/environment.md)。
 
-CIFAR-100 流水线支持 CE/KD/DKD 与分量消融。正式训练参数须由团队共同确认；baseline 配置为 provisional 时，入口拒绝启动。MNIST/CIFAR-10 完整研究流水线、减少数据和最终测试集评估仍待完成。
+CIFAR-100 流水线支持 CE/KD/DKD 与分量消融。正式训练参数须由团队共同确认；baseline 配置为 provisional 时，入口拒绝启动。MNIST 已有初步运行，CIFAR-10 已有开发入口；两者完整研究比较、减少数据和最终测试集评估仍待完成。
 
 `data/`、`checkpoints/`、`outputs/` 是被忽略的本地文件；`results/` 仅存小型验证摘要。不要提交数据集、权重、密钥或原始运行日志。CUDA 需目标机预检，当前 runner 不支持 TPU；付费资源和实际权重外部上传均需确认。
