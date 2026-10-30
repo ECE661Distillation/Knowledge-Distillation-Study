@@ -1,0 +1,49 @@
+{
+  "date": "2026-10-29",
+  "purpose": "PR #4 review fixes; implementation checks only",
+  "is_research_result": false,
+  "reviewed_base_commit": "a80be7afc6c0af1e9ed588f687e096e1ad11daa5",
+  "training_code_sha256": "c84c43cfd056dd6e7eb22e990935c5b3992c71873d36ec463c81653ab5bf7d70",
+  "environment": {
+    "python": "3.11.15",
+    "torch": "2.14.1",
+    "test_device": "cpu"
+  },
+  "pytest": {
+    "command": "python -m pytest -q",
+    "passed": 82,
+    "seconds": 4.12,
+    "new_regression_cases": 10
+  },
+  "smoke": "passed with synthetic CPU data",
+  "dependency_check": "No broken requirements found",
+  "regressions": [
+    "Provisional CE baseline fails before dataset access",
+    "Teacher and student resumes reject missing or SHA-mismatched previous best checkpoints before training",
+    "Fresh and resumed teacher runs reject best checkpoint deletion or corruption before the final manifest",
+    "A resumed teacher can reference a verified best checkpoint from the previous output directory"
+  ],
+  "discarded_local_checkpoint_checks": {
+    "resume": "rejected: mismatched training_code_sha256",
+    "formal_teacher_use": "rejected: incomplete teacher is non-research only",
+    "checkpoint_files_modified": false
+  },
+  "static_checks": [
+    "git diff --check",
+    "local documentation links and code fences",
+    "JSON parsing",
+    "archived JSON bytes unchanged"
+  ],
+  "configuration_change": "baseline_candidate status changed from agreed to provisional; all other values unchanged",
+  "unchanged": [
+    "splits",
+    "seeds",
+    "metrics",
+    "loss definitions and coefficients",
+    "teacher/student data access",
+    "dependencies"
+  ],
+  "formal_training_started": false,
+  "paid_resources_started": false,
+  "test_set_used": false
+}

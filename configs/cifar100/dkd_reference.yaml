@@ -1,0 +1,32 @@
+# Proposed MDistiller DKD recipe. Fill nulls and agree settings before research runs.
+status: provisional
+purpose: baseline
+seed: null
+device: auto # Set cuda explicitly on a paid CUDA allocation.
+cpu_threads: 2
+dataset:
+  name: cifar100
+  root: data
+  student_fraction: 1.0
+  teacher_fraction: 1.0
+  validation_fraction: null
+  split_seed: null
+model:
+  teacher: resnet32x4
+  student: resnet8x4
+teacher_checkpoint: null
+teacher_manifest: null
+allow_unvalidated_teacher: false
+training:
+  batch_size: 64
+  epochs: 240
+  optimizer: {name: sgd, learning_rate: 0.05, weight_decay: 0.0005, momentum: 0.9}
+  scheduler: {name: multistep, milestones: [150, 180, 210], gamma: 0.1}
+loss:
+  name: dkd
+  ce_weight: 1.0
+  tckd_weight: 1.0
+  nckd_weight: 8.0
+  temperature: 4.0
+  warmup_epochs: 20
+output_directory: outputs
