@@ -1,7 +1,8 @@
-# User authorized continuing the proposed full-data Week 1 configuration.
-# One seed and one fixed KD setting; this is not a temperature/weight search.
-purpose: week1
-status: approved
+# Preliminary single-seed pilot only; formal settings require joint team agreement.
+purpose: pilot
+status: provisional
+formal_result: false
+result_classification: preliminary
 seed: 42
 device: cpu
 cpu_threads: 2
@@ -21,6 +22,9 @@ training:
   scheduler: none
   max_seconds_per_method: 1800
 loss:
+  name: kd
+  ce_weight: 0.5
+  warmup_epochs: 0
   temperature: 4.0
   kd_weight: 0.5
 output_directory: outputs

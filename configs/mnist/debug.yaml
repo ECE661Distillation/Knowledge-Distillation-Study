@@ -1,5 +1,7 @@
 # Debug only. These values are not approved formal research settings.
 purpose: debug
+formal_result: false
+result_classification: debug
 seed: 42
 device: cpu
 cpu_threads: 2
@@ -19,6 +21,9 @@ training:
   scheduler: none
   max_seconds_per_method: 120
 loss:
+  name: kd
+  ce_weight: 0.5
+  warmup_epochs: 0
   temperature: 4.0
   kd_weight: 0.5
 debug:

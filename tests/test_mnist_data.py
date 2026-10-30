@@ -97,7 +97,7 @@ def test_datasets_transform_manifest_and_no_test_label_access(monkeypatch, tmp_p
     assert path.read_bytes() == original
 
 
-def test_mnist_config_records_approved_data_settings():
+def test_mnist_config_records_pilot_data_settings():
     config = load_config("configs/mnist/week1.yaml")
     dataset = config["dataset"]
     assert dataset["validation_fraction"] == 0.1
@@ -105,4 +105,4 @@ def test_mnist_config_records_approved_data_settings():
     assert dataset["download"] is False
     assert dataset["preprocessing"] == "to_tensor"
     assert dataset["split_manifest"] == "data/mnist_split_s42.json"
-    assert config["status"] == "approved"
+    assert config["status"] == "provisional"

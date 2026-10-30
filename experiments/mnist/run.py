@@ -1,4 +1,4 @@
-"""Bounded MNIST debug and approved Week 1 single-seed CPU workflows.
+"""Bounded MNIST debug and preliminary pilot CPU workflows.
 
 Reuses src.train.train_epoch, src.evaluate.evaluate and checkpoint helpers.
 All methods use the same data subset and fresh seeded student initialization.
@@ -18,10 +18,9 @@ import subprocess
 import time
 
 import torch
-from torch.nn import functional as F
 from torch.utils.data import DataLoader, Subset
 
-from experiments.mnist.kd import FrozenTeacherAdapter, classical_kd_terms
+from src.losses.objective import StudentObjective, validate_loss_config
 from src.data.mnist import load_mnist_datasets
 from src.evaluate import evaluate
 from src.models.mlp import MNISTStudent, MNISTTeacher
@@ -33,16 +32,8 @@ REPOSITORY = Path(__file__).resolve().parents[2]
 SOURCES = [
     "src/data/mnist.py", "src/models/mlp.py", "src/train.py",
     "src/evaluate.py", "src/utils.py",
-    "experiments/mnist/kd.py", "experiments/mnist/run.py",
+    "src/losses/kd.py", "src/losses/objective.py", "experiments/mnist/run.py",
 ]
-
-
-def branch_guard():
-    branch = subprocess.check_output(
-        ["git", "branch", "--show-current"], cwd=REPOSITORY, text=True
-    ).strip()
-    if branch != "yanpei-dev":
-        raise RuntimeError(f"Expected yanpei-dev; found {branch!r}")
 
 
 def _path(value):
@@ -70,10 +61,12 @@ def _state_sha256(model):
 
 def _validate(config):
     purpose = config.get("purpose")
-    if purpose not in ("debug", "week1") or config.get("device") != "cpu":
-        raise ValueError("Only debug CPU checks or approved Week 1 CPU runs are supported")
-    if purpose == "week1" and config.get("status") != "approved":
-        raise ValueError("Week 1 runs require an approved configuration")
+    if purpose not in ("debug", "pilot") or config.get("device") != "cpu":
+        raise ValueError("Only debug or preliminary pilot CPU runs are supported")
+    if config.get("formal_result", False) is not False:
+        raise ValueError("MNIST pilot runs cannot be labeled as formal results")
+    if purpose == "pilot" and config.get("status") != "provisional":
+        raise ValueError("Pilot settings remain provisional; formal settings need team agreement")
     if config["dataset"]["download"] is not False:
         raise ValueError("Download is disabled in this runner")
     if config["dataset"]["preprocessing"] != "to_tensor":
@@ -85,7 +78,7 @@ def _validate(config):
                 raise ValueError("Debug subsets must contain 1 to 1024 examples")
     epoch_limit = 2 if purpose == "debug" else 10
     if not isinstance(training["epochs"], int) or not 1 <= training["epochs"] <= epoch_limit:
-        raise ValueError("Debug checks are limited to two epochs; Week 1 runs to ten")
+        raise ValueError("Debug checks are limited to two epochs; preliminary pilots to ten")
     if not isinstance(training["batch_size"], int) or training["batch_size"] < 1:
         raise ValueError("batch_size must be a positive integer")
     if training["optimizer"]["name"] != "adam" or training["scheduler"] != "none":
@@ -99,48 +92,46 @@ def _validate(config):
         raise ValueError("Learning rate must be finite and positive")
     if not math.isfinite(weight_decay) or weight_decay < 0:
         raise ValueError("Weight decay must be finite and nonnegative")
-    temperature, weight = config["loss"]["temperature"], config["loss"]["kd_weight"]
-    if not math.isfinite(temperature) or temperature <= 0 or not math.isfinite(weight) or not 0 <= weight <= 1:
-        raise ValueError("Invalid fixed KD settings")
+    validate_loss_config(config["loss"])
+    loss = config["loss"]
+    if loss["name"] != "kd" or loss["warmup_epochs"] != 0:
+        raise ValueError("This pilot uses classical KD without warmup")
+    if not math.isclose(loss["ce_weight"] + loss["kd_weight"], 1.0):
+        raise ValueError("MNIST CE and KD weights must sum to one")
     if not isinstance(config["cpu_threads"], int) or not 1 <= config["cpu_threads"] <= 4:
-        raise ValueError("Debug CPU threads must be between 1 and 4")
+        raise ValueError("CPU threads must be between 1 and 4")
 
 
 class RecordedLoss:
-    def __init__(self, temperature, kd_weight, deadline):
-        self.temperature = temperature
-        self.kd_weight = kd_weight
+    """Deadline/accuracy bookkeeping around the shared objective, without loss math."""
+    def __init__(self, config, deadline):
+        self.objective = StudentObjective(config)
         self.deadline = deadline
         self.examples = self.correct = 0
-        self.sums = {"ce": 0.0, "kd_scaled": 0.0, "total": 0.0}
 
-    def __call__(self, output, targets):
+    def _check_deadline(self):
         if time.monotonic() >= self.deadline:
             raise TimeoutError("Per-method time limit reached")
-        logits, teacher_logits = output
-        if teacher_logits is None:
-            total = ce = F.cross_entropy(logits, targets)
-            kd_scaled = ce.new_zeros(())
-        else:
-            total, ce, kd_scaled = classical_kd_terms(
-                logits, teacher_logits, targets, self.temperature, self.kd_weight,
-            )
-        if not torch.isfinite(total):
-            raise ValueError("Nonfinite training loss")
-        count = len(targets)
-        for name, value in (("ce", ce), ("kd_scaled", kd_scaled), ("total", total)):
-            self.sums[name] += float(value.detach()) * count
-        self.examples += count
+
+    def _record_accuracy(self, logits, targets, loss):
+        self.examples += len(targets)
         self.correct += int((logits.detach().argmax(1) == targets).sum())
-        return total
+        return loss
+
+    def supervised(self, logits, targets):
+        self._check_deadline()
+        return self._record_accuracy(logits, targets, self.objective.supervised(logits, targets))
+
+    def distill(self, student_logits, teacher_logits, targets):
+        self._check_deadline()
+        loss = self.objective.distill(student_logits, teacher_logits, targets)
+        return self._record_accuracy(student_logits, targets, loss)
 
 
 def _run_method(method, train, validation, config, group, checkpoint_root, teacher=None):
-    branch_guard()
     seed_everything(config["seed"])
     model = MNISTTeacher(config["model"]["teacher_dropout"]) if method == "teacher" else MNISTStudent()
     initial_sha256 = _state_sha256(model)
-    adapter = FrozenTeacherAdapter(model, teacher)
     teacher_before = _state_sha256(teacher) if teacher is not None else None
     training = config["training"]
     optimizer = torch.optim.Adam(
@@ -162,7 +153,8 @@ def _run_method(method, train, validation, config, group, checkpoint_root, teach
     checkpoints.mkdir(parents=True)
     resolved = copy.deepcopy(config)
     resolved.update({
-        "method": method, "purpose": config["purpose"], "formal_result": config["purpose"] == "week1",
+        "method": method, "purpose": config["purpose"], "formal_result": False,
+        "result_classification": "preliminary" if config["purpose"] == "pilot" else "debug",
         "student_initial_sha256": initial_sha256 if method != "teacher" else None,
         "split_sha256": json.loads(_path(config["dataset"]["split_manifest"]).read_text())["sha256"],
         "teacher_sha256": teacher_before,
@@ -176,20 +168,22 @@ def _run_method(method, train, validation, config, group, checkpoint_root, teach
     best_epoch = None
     try:
         for epoch in range(1, training["epochs"] + 1):
-            branch_guard()
-            objective = RecordedLoss(
-                config["loss"]["temperature"], config["loss"]["kd_weight"], deadline,
-            )
-            loss = train_epoch(adapter, loader, optimizer, objective, device="cpu")
+            loss_config = config["loss"] if teacher is not None else {"name": "ce", "ce_weight": 1.0}
+            objective = RecordedLoss(loss_config, deadline)
+            objective.objective.begin_epoch(epoch)
+            loss_fn = objective.distill if teacher is not None else objective.supervised
+            loss = train_epoch(model, loader, optimizer, loss_fn, device="cpu", teacher=teacher)
+            components = objective.objective.report()
             validation_metrics = evaluate(model, validation_loader, device="cpu")
             if objective.examples != len(train) or validation_metrics["examples"] != len(validation):
                 raise RuntimeError("Training or validation sample count changed")
             row = {
                 "epoch": epoch, "train_loss": loss,
-                "train_ce": objective.sums["ce"] / objective.examples,
-                "train_kd_scaled": objective.sums["kd_scaled"] / objective.examples,
+                "train_ce": components["ce"],
+                "train_kd_scaled": components.get("kd", 0.0),
                 "train_accuracy": objective.correct / objective.examples,
                 "validation_accuracy": validation_metrics["accuracy"],
+                "validation_ce": validation_metrics["cross_entropy"],
                 "train_examples": objective.examples,
                 "validation_examples": validation_metrics["examples"],
                 "learning_rate": optimizer.param_groups[0]["lr"],
@@ -208,7 +202,6 @@ def _run_method(method, train, validation, config, group, checkpoint_root, teach
             print(f"{config['purpose'].upper()} {method} epoch {epoch}: loss={loss:.4f}, "
                   f"validation={validation_metrics['accuracy']:.4f}", flush=True)
     except TimeoutError:
-        branch_guard()
         save_checkpoint(checkpoints / "interrupted.pt", model, resolved)
         raise
 
@@ -227,7 +220,8 @@ def _run_method(method, train, validation, config, group, checkpoint_root, teach
     linear_macs = sum(layer.in_features * layer.out_features
                       for layer in model.modules() if isinstance(layer, torch.nn.Linear))
     result = {
-        "method": method, "purpose": config["purpose"], "formal_result": config["purpose"] == "week1",
+        "method": method, "purpose": config["purpose"], "formal_result": False,
+        "result_classification": "preliminary" if config["purpose"] == "pilot" else "debug",
         "parameters": sum(p.numel() for p in model.parameters()),
         "linear_macs_per_example": linear_macs,
         "linear_flops_per_example": 2 * linear_macs,
@@ -250,8 +244,10 @@ def _run_method(method, train, validation, config, group, checkpoint_root, teach
 def _load_teacher_run(directory, config):
     directory = Path(directory)
     summary = json.loads((directory / "summary.json").read_text())
+    if summary.get("formal_result") is not False:
+        raise ValueError("Teacher run must be explicitly labeled non-formal")
     if summary["purpose"] != config["purpose"]:
-        raise ValueError("Teacher run purpose differs; debug teachers cannot serve Week 1 runs")
+        raise ValueError("Teacher run purpose differs; debug teachers cannot serve pilot runs")
     results = {result["method"]: result for result in summary["results"]}
     if not {"teacher", "student"} <= results.keys():
         raise ValueError("Teacher run must contain both supervised baselines")
@@ -263,6 +259,9 @@ def _load_teacher_run(directory, config):
     for key in ("dataset", "model", "seed", "training"):
         if saved_config[key] != config[key]:
             raise ValueError(f"Teacher baseline configuration differs: {key}")
+    current_split = json.loads(_path(config["dataset"]["split_manifest"]).read_text())["sha256"]
+    if saved_config["split_sha256"] != current_split:
+        raise ValueError("Teacher baseline split fingerprint differs")
     teacher = MNISTTeacher(config["model"]["teacher_dropout"])
     load_checkpoint(path, teacher)
     teacher.eval()
@@ -270,7 +269,6 @@ def _load_teacher_run(directory, config):
 
 
 def run(config_path="configs/mnist/debug.yaml", methods=None, teacher_run=None):
-    branch_guard()
     config_path = _path(config_path)
     config = load_config(config_path)
     _validate(config)
@@ -299,7 +297,7 @@ def run(config_path="configs/mnist/debug.yaml", methods=None, teacher_run=None):
                 raise ValueError("Debug subset exceeds available data")
         else:
             if (len(train), len(validation)) != (54000, 6000):
-                raise ValueError("Week 1 requires the full approved 54,000/6,000 split")
+                raise ValueError("The preliminary pilot requires the full 54,000/6,000 split")
             sizes = {"train_examples": len(train), "validation_examples": len(validation)}
         subset = {
             "purpose": config["purpose"], "split_manifest": config["dataset"]["split_manifest"],
@@ -309,7 +307,6 @@ def run(config_path="configs/mnist/debug.yaml", methods=None, teacher_run=None):
         train = Subset(train, range(sizes["train_examples"]))
         validation = Subset(validation, range(sizes["validation_examples"]))
         identifier = "mnist-" + config["purpose"] + "-s" + str(config["seed"]) + "-" + datetime.now().astimezone().strftime("%Y%m%dT%H%M%S%f%z")
-        branch_guard()
         group = _path(config["output_directory"]) / identifier
         checkpoint_root = _path(config["checkpoint_directory"]) / identifier
         group.mkdir(parents=True, exist_ok=False)
@@ -327,7 +324,7 @@ def run(config_path="configs/mnist/debug.yaml", methods=None, teacher_run=None):
         shutil.copyfile(_path(config["dataset"]["split_manifest"]), group / "split_manifest.json")
         _write_json(group / "data_indices.json", subset)
         _write_json(group / "provenance.json", {
-            "branch": "yanpei-dev",
+            "branch": subprocess.check_output(["git", "branch", "--show-current"], cwd=REPOSITORY, text=True).strip() or "detached HEAD",
             "git_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPOSITORY, text=True).strip(),
             "dirty_status": subprocess.check_output(["git", "--no-optional-locks", "status", "--porcelain=v1"], cwd=REPOSITORY, text=True),
             "source_sha256": hashes, "config_sha256": _file_sha256(config_path),
@@ -353,7 +350,8 @@ def run(config_path="configs/mnist/debug.yaml", methods=None, teacher_run=None):
                 raise RuntimeError("Baseline and KD student initializations differ")
             results.append(kd_result)
         summary = {
-            "purpose": config["purpose"], "formal_result": config["purpose"] == "week1",
+            "purpose": config["purpose"], "formal_result": False,
+            "result_classification": "preliminary" if config["purpose"] == "pilot" else "debug",
             "official_test_evaluated": False, "single_training_seed": True,
             "train_examples": len(train), "validation_examples": len(validation),
             "student_initializations_match": matched,
