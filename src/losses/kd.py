@@ -1,6 +1,6 @@
 """T² KL(teacher || student), averaged over examples (not classes).
 
-Reference: MDistiller distillers/KD.py; see docs/cifar100_week1.md.
+Reference: MDistiller distillers/KD.py; see docs/cifar100.md.
 CE and coefficient conventions remain explicit at the call site.
 """
 import math

@@ -60,6 +60,25 @@ def _state_sha256(model):
 
 
 def _validate(config):
+    def only(mapping, allowed, name):
+        if not isinstance(mapping, dict):
+            raise ValueError(f"{name} must be a mapping")
+        unknown = set(mapping) - set(allowed)
+        if unknown:
+            raise ValueError(f"Unknown {name} fields: {sorted(unknown)}")
+
+    only(config, ("purpose", "status", "formal_result", "result_classification", "seed", "device",
+                  "cpu_threads", "dataset", "model", "training", "loss", "debug",
+                  "output_directory", "checkpoint_directory"), "config")
+    only(config["dataset"], ("root", "download", "preprocessing", "validation_fraction",
+                             "split_seed", "split_manifest"), "dataset")
+    only(config["model"], ("teacher_dropout",), "model")
+    only(config["training"], ("batch_size", "epochs", "optimizer", "scheduler",
+                              "max_seconds_per_method"), "training")
+    only(config["training"]["optimizer"], ("name", "learning_rate", "weight_decay"), "optimizer")
+    for value, name in ((config["seed"], "seed"), (config["dataset"]["split_seed"], "split_seed")):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"{name} must be a nonnegative integer")
     purpose = config.get("purpose")
     if purpose not in ("debug", "pilot") or config.get("device") != "cpu":
         raise ValueError("Only debug or preliminary pilot CPU runs are supported")
@@ -67,12 +86,16 @@ def _validate(config):
         raise ValueError("MNIST pilot runs cannot be labeled as formal results")
     if purpose == "pilot" and config.get("status") != "provisional":
         raise ValueError("Pilot settings remain provisional; formal settings need team agreement")
+    classification = "debug" if purpose == "debug" else "preliminary"
+    if config.get("result_classification", classification) != classification:
+        raise ValueError(f"result_classification must be {classification} for {purpose} runs")
     if config["dataset"]["download"] is not False:
         raise ValueError("Download is disabled in this runner")
     if config["dataset"]["preprocessing"] != "to_tensor":
         raise ValueError("Only the agreed ToTensor preprocessing is implemented")
     training = config["training"]
     if purpose == "debug":
+        only(config["debug"], ("train_examples", "validation_examples"), "debug")
         for key in ("train_examples", "validation_examples"):
             if not isinstance(config["debug"][key], int) or not 1 <= config["debug"][key] <= 1024:
                 raise ValueError("Debug subsets must contain 1 to 1024 examples")

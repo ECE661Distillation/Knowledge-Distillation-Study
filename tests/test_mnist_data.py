@@ -98,7 +98,7 @@ def test_datasets_transform_manifest_and_no_test_label_access(monkeypatch, tmp_p
 
 
 def test_mnist_config_records_pilot_data_settings():
-    config = load_config("configs/mnist/week1.yaml")
+    config = load_config("configs/mnist/pilot.yaml")
     dataset = config["dataset"]
     assert dataset["validation_fraction"] == 0.1
     assert dataset["split_seed"] == 42

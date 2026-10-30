@@ -13,7 +13,7 @@ Before formal runs, jointly confirm all research settings. A provisional templat
 
 - MNIST: supervised/KD, T=1/4/8/20, missing-class transfer data. Specify omitted class and CE access; evaluate all classes and per-class/confusion results.
 - CIFAR-10: ResNet-20 teacher → ResNet-56 student versus supervised ResNet-56.
-- CIFAR-100: ResNet-32x4 → ResNet-8x4; CE, KD, TCKD-only, NCKD-only and full DKD. Shared objectives, configs, teacher and resume rules are in the [CIFAR-100 guide](cifar100_week1.md).
+- CIFAR-100: ResNet-32x4 → ResNet-8x4; CE, KD, TCKD-only, NCKD-only and full DKD. Shared objectives, configs, teacher and resume rules are in the [CIFAR-100 guide](cifar100.md).
 - Reduced data: select 50% from the fixed training portion after validation separation, using identical subsets across methods. Teacher retains 100% of that training portion and no validation/test fitting access. Record both access manifests.
 
 ## Records and sharing

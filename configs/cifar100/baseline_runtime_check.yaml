@@ -21,4 +21,4 @@ training:
   optimizer: {name: sgd, learning_rate: 0.05, weight_decay: 0.0005, momentum: 0.9}
   scheduler: {name: none} # The candidate schedule has no first-epoch decay.
 loss: {name: ce, ce_weight: 1.0}
-output_directory: outputs/week1-20261027
+output_directory: outputs/cifar100-runtime-checks

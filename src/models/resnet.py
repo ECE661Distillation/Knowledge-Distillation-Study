@@ -1,4 +1,4 @@
-"""CIFAR x4 ResNets matching MDistiller's architecture; see docs/cifar100_week1.md.
+"""CIFAR x4 ResNets matching MDistiller's architecture; see docs/cifar100.md.
 
 Unlike the reference's feature-distillation API, forward returns only raw logits.
 State-dict names/shapes match its basic-block resnet8x4/resnet32x4 models.

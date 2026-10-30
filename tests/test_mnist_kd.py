@@ -15,7 +15,7 @@ def test_mnist_shared_objective_matches_explicit_kl_and_detaches_teacher():
     student = torch.tensor([[1., -1., 0.], [2., 0., 1.]], dtype=torch.float64, requires_grad=True)
     teacher = torch.tensor([[0., 2., -1.], [-1., 0., 2.]], dtype=torch.float64, requires_grad=True)
     labels = torch.tensor([1, 2])
-    config = load_config("configs/mnist/week1.yaml")["loss"]
+    config = load_config("configs/mnist/pilot.yaml")["loss"]
     objective = StudentObjective(config)
     total = objective.distill(student, teacher, labels)
     p = (teacher.detach() / config["temperature"]).softmax(1)
@@ -47,7 +47,7 @@ def test_shared_training_interface_updates_only_the_mnist_student():
     initial_teacher = [p.detach().clone() for p in teacher.parameters()]
     initial_student = [p.detach().clone() for p in student.parameters()]
     optimizer = torch.optim.Adam(student.parameters(), lr=.001)
-    objective = StudentObjective(load_config("configs/mnist/week1.yaml")["loss"])
+    objective = StudentObjective(load_config("configs/mnist/pilot.yaml")["loss"])
     inputs = torch.randn(4, 1, 28, 28)
     labels = torch.tensor([0, 3, 6, 9])
     loss = train_epoch(student, [(inputs, labels)], optimizer, objective.distill, teacher=teacher)

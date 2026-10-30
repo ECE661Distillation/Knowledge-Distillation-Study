@@ -7,7 +7,7 @@ from src.models import resnet32x4
 from src.utils import sha256_file
 
 
-def read_teacher_spec(config):
+def read_teacher_spec(config, *, dataset="cifar100", architecture="resnet32x4", num_classes=100):
     """Validate files before dataset work; returned values are data, never commands."""
     checkpoint = Path(config.get("teacher_checkpoint") or "")
     manifest_path = Path(config.get("teacher_manifest") or "")
@@ -16,18 +16,20 @@ def read_teacher_spec(config):
     manifest = json.loads(manifest_path.read_text())
     if manifest.get("version") != 1 or manifest.get("role") != "teacher":
         raise ValueError("Expected a version-1 teacher manifest")
-    for key, expected in (("architecture", "resnet32x4"), ("num_classes", 100),
-                          ("dataset", "cifar100")):
+    for key, expected in (("architecture", architecture), ("num_classes", num_classes),
+                          ("dataset", dataset)):
         if manifest.get(key) != expected:
             raise ValueError(f"Teacher {key} mismatch")
     actual_sha = sha256_file(checkpoint)
     if manifest.get("checkpoint_sha256") != actual_sha:
         raise ValueError("Teacher checkpoint SHA-256 mismatch")
     teacher_config = manifest["config"]
-    if teacher_config["loss"]["name"] != "ce" or teacher_config["model"]["teacher"] != "resnet32x4":
+    if teacher_config["loss"]["name"] != "ce" or teacher_config["model"]["teacher"] != architecture:
         raise ValueError("Teacher must originate from the supervised teacher architecture")
-    if teacher_config["dataset"]["name"] != "cifar100":
+    if teacher_config["dataset"]["name"] != dataset:
         raise ValueError("Teacher source dataset mismatch")
+    if dataset == "cifar10" and teacher_config["dataset"].get("preprocessing") != config["dataset"].get("preprocessing"):
+        raise ValueError("Teacher preprocessing differs from the student protocol")
     if teacher_config["dataset"]["teacher_fraction"] != 1.0:
         raise ValueError("Teacher must use the full training portion")
     for key in ("validation_accuracy", "validation_cross_entropy"):
@@ -48,7 +50,7 @@ def read_teacher_spec(config):
             "manifest_sha256": sha256_file(manifest_path), "manifest": manifest}
 
 
-def load_teacher(spec, split, device, validation_examples):
+def load_teacher(spec, split, device, validation_examples, *, model_factory=None):
     manifest = spec["manifest"]
     if manifest.get("split_sha256") != split["sha256"]:
         raise ValueError("Teacher data split mismatch; refusing possible validation leakage")
@@ -68,6 +70,6 @@ def load_teacher(spec, split, device, validation_examples):
             raise ValueError("Teacher checkpoint contains non-finite state")
     # A teacher constructor must not change student initialization/augmentation RNG.
     with torch.random.fork_rng(devices=[]):
-        teacher = resnet32x4()
+        teacher = (resnet32x4 if model_factory is None else model_factory)()
         teacher.load_state_dict(checkpoint["model"], strict=True)
     return teacher.to(device).eval().requires_grad_(False)

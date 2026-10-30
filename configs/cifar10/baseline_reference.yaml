@@ -1,0 +1,23 @@
+# CE-only research template. Fill every null and confirm all settings with the team.
+# Provisional baseline settings cannot launch training. Use ce_pilot.yaml for checks.
+status: provisional
+purpose: baseline
+seed: null
+device: cpu
+cpu_threads: 1
+dataset:
+  name: cifar10
+  root: data
+  student_fraction: 1.0
+  teacher_fraction: 1.0
+  validation_fraction: null
+  split_seed: null
+  preprocessing: {mean: null, std: null, augment: null}
+model: {teacher: resnet20, student: resnet56}
+training:
+  batch_size: null
+  epochs: null
+  optimizer: {name: sgd, learning_rate: null, momentum: null, weight_decay: null}
+  scheduler: {name: null} # none, or multistep with milestones and gamma
+loss: {name: ce, ce_weight: 1.0}
+output_directory: outputs

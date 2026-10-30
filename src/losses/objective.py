@@ -7,6 +7,8 @@ from .dkd import dkd_components
 
 
 def validate_loss_config(config):
+    if not isinstance(config, dict):
+        raise ValueError("loss config must be a mapping")
     name = config["name"]
     if name not in ("ce", "kd", "dkd", "tckd", "nckd"):
         raise ValueError("loss.name must be ce, kd, dkd, tckd or nckd")

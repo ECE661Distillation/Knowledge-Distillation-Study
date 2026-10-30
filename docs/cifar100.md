@@ -6,6 +6,7 @@ DZH 负责教师/学生 CE 基线、KD、完整 DKD与教师共享；NK 负责 T
 
 | 路径 | 用途与状态 |
 | --- | --- |
+| [baseline_reference.yaml](../configs/cifar100/baseline_reference.yaml) | 缺省参数的 CE 模板；补齐并确认后才可用于正式运行 |
 | [baseline_candidate.yaml](../configs/cifar100/baseline_candidate.yaml) | CE 候选配置，status: provisional；须与所有正式训练参数一起由团队确认 |
 | [kd_reference.yaml](../configs/cifar100/kd_reference.yaml)、[dkd_reference.yaml](../configs/cifar100/dkd_reference.yaml) | 蒸馏模板，仍为 provisional；须确认参数并填教师路径 |
 | [baseline_pilot.yaml](../configs/cifar100/baseline_pilot.yaml)、[baseline_runtime_check.yaml](../configs/cifar100/baseline_runtime_check.yaml)、[student_development.yaml](../configs/cifar100/student_development.yaml) | 小批量/完整单轮/三轮开发检查，均不是正式基线 |
@@ -50,10 +51,8 @@ python -m scripts.run_cifar100 --config configs/cifar100/baseline_candidate.yaml
 3. Git 中只记访问说明、checkpoint/manifest SHA、架构、seed、配置/划分/代码来源、完成/最佳轮次与验证指标。接收端先校验 SHA，再设置本地 teacher_checkpoint/teacher_manifest，保持 allow_unvalidated_teacher: false。
 4. 不为修正机器路径而改写原 manifest/config；loader 按实际文件 SHA 校验。NK 与 DZH 记录相同教师和划分 SHA；不删除被后续运行引用的旧最佳模型。
 
-## 验证证据与参考
+## 验证与参考
 
-- [Review 修复验证](../results/cifar100_review_checks_20261029.json)：82 项 CPU 测试、smoke 和依赖检查通过；覆盖缺失/损坏的最佳模型、恢复后的最终教师清单，以及 provisional 启动限制。
-- [模型/损失参照与接线检查](../results/cifar100_week1_checks.json) 保留实现验证证据，不能视为正式研究结果。
-- [历史环境与运行检查](../results/archive/README.md) 按原环境和日期归档，仅供追溯；正式实验需重新验证。
+在统一环境运行 `python -m pytest -q`、`python -m scripts.smoke`。单元测试覆盖损失值/梯度、划分、教师冻结、错误来源、非有限值、缺失/损坏最佳模型和恢复。历史验证JSON与计时记录保留在原提交及本地outputs归档，不再逐次加入Git；这些不是正式研究结果。
 
 MDistiller 固定版本 `a08d46f10d6102bd6e3f258ca5ac880b020ea259`：[模型](https://github.com/megvii-research/mdistiller/blob/a08d46f10d6102bd6e3f258ca5ac880b020ea259/mdistiller/models/cifar/resnet.py)、[KD](https://github.com/megvii-research/mdistiller/blob/a08d46f10d6102bd6e3f258ca5ac880b020ea259/mdistiller/distillers/KD.py)、[DKD](https://github.com/megvii-research/mdistiller/blob/a08d46f10d6102bd6e3f258ca5ac880b020ea259/mdistiller/distillers/DKD.py)、[参考系数](https://github.com/megvii-research/mdistiller/blob/a08d46f10d6102bd6e3f258ca5ac880b020ea259/mdistiller/engine/cfg.py)、[日程](https://github.com/megvii-research/mdistiller/blob/a08d46f10d6102bd6e3f258ca5ac880b020ea259/configs/cifar100/dkd/res32x4_res8x4.yaml)。署名与许可见 [third_party/mdistiller.LICENSE](../third_party/mdistiller.LICENSE)。项目保留验证集，与上游评估协议不同，发表精度不可直接对比。
