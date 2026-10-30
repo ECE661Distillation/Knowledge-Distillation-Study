@@ -51,4 +51,4 @@ PR #4 当前 KD 实现为 `T² * KL(teacher || student)`，按 batch mean 归约
 
 已合入最新main，保留ResNet20/56；新增CIFAR-10训练/验证数据、pilot配置与薄入口，复用共享CIFAR运行器、训练/评估、KD、教师校验、恢复与记录。详细文件责任、兼容性变化和运行步骤见 [CIFAR-10接入说明](../../docs/cifar10_pipeline.md)。
 
-CPU/MPS接线使用构造图片验证，不是正式实验结果；真实数据尚未下载/训练。正式超参数、完整教师、多seed比较和最终测试评估仍待完成。旧[接口对照](../../docs/reverse_kd_interfaces.md)与[团队周计划](../../docs/team_execution_plan.md)是10/26规划记录，最新实现状态以本说明为准。
+CPU/MPS合成接线与真实CIFAR-10少量batch的CE/KD均已验证；另完成20张真实图片的CPU恢复一致性检查，见 [真实pilot摘要](../../results/cifar10_real_pilot_checks_20261029.json)。这些均不是正式实验结果。正式超参数、完整教师、多seed比较和最终测试评估仍待完成。旧[接口对照](../../docs/reverse_kd_interfaces.md)与[团队周计划](../../docs/team_execution_plan.md)是10/26规划记录，最新实现状态以本说明为准。

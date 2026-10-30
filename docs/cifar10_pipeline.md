@@ -4,7 +4,7 @@
 
 2026-10-29：ke-dev 合入 main `9c876db`（包含 CIFAR-100 PR #4 和 MNIST PR #6），保留此前的 ResNet20/56 与方案。README 的文字冲突已结合双方内容解决；没有重置个人分支，也没有改动队友远程分支。
 
-这次新增 CIFAR-10 数据和薄入口，复用既有训练、评估、目标函数、checkpoint、教师来源校验及运行记录。没有下载真实数据，没有开始正式训练。合成图片上的测试结果只验证流程。
+这次新增 CIFAR-10 数据和薄入口，复用既有训练、评估、目标函数、checkpoint、教师来源校验及运行记录。此前合成检查只验证流程；现已追加真实图片pilot和小子集恢复检查，仍未开始正式训练。
 
 ## 从配置到结果，代码怎样连接
 
@@ -58,7 +58,7 @@ pipeline测试使用构造图片和真实ResNet，覆盖CPU及可用时的MPS：
 
 ## 真实数据短程运行（下一步，可由用户执行）
 
-下面命令才会实际下载/读取CIFAR-10。本次尚未执行。`ce_pilot.yaml` 仅一轮、2个训练batch和2个验证batch、batch=4；不是完整数据训练或正式准确率比较：
+下面命令会实际下载/读取CIFAR-10。2026-10-29已通过有界检查脚本完成真实图片pilot：`ce_pilot.yaml` 仅一轮、2个训练batch和2个验证batch、batch=4；不是完整数据训练或正式准确率比较：
 ```sh
 python -m scripts.run_cifar10 --config configs/cifar10/ce_pilot.yaml --role teacher --download
 python -m scripts.run_cifar10 --config configs/cifar10/ce_pilot.yaml --role student
@@ -86,3 +86,17 @@ python -m scripts.run_cifar10 --config outputs/kd_pilot.local.yaml --role studen
 ## 本次验证记录
 
 接入前144项测试通过；新增17项CIFAR-10检查后，全仓库161项通过（含本机MPS路径）。依赖检查、原有smoke、MPS模型smoke、文档链接与忽略规则均通过。结构化记录见 [验证摘要](../results/cifar10_pipeline_checks_20261029.json)。
+
+## 真实图片检查（2026-10-29）
+
+可重复执行有界控制脚本，数据已下载时不需要 --download：
+```sh
+python -m scripts.check_cifar10_real_data
+```
+首次使用且本地无数据时，显式加 `--download`。脚本固定使用batch=4、2个训练/验证batch，运行CPU教师CE、CPU/MPS学生CE与KD；另用每类2张真实训练图片检查CPU下一轮恢复，不打开测试集做评估。
+
+本次官方压缩包MD5匹配；CE/KD损失有限、教师文件未改变、正式入口拒绝pilot教师。20图CPU恢复的模型/BN、optimizer、scheduler、loader generator和RNG逐项一致；第二轮loss在连续/恢复两种情况下都为2.8759479999542235。该数值只证明恢复，不代表收敛。
+
+原始config/权重/日志/report在忽略的outputs目录内；小型 [真实pilot验证摘要](../results/cifar10_real_pilot_checks_20261029.json) 可用于review。学生验证CE约20，且只看8张图片，不是可用基线或正式结果；小batch的启动/编译开销也使此次耗时不能用于估算完整epoch速度。
+
+下一步仍需确认正式协议、做有代表性的更长开发运行和速度测量、训练合格教师、设计CIFAR-100分量消融。本次检查不意味着整周任务和正式研究已全部完成。
