@@ -1,7 +1,7 @@
 """CIFAR ResNet-20/56 with parameter-free Option A shortcuts.
 
 Architecture: He et al., section 4.2, https://arxiv.org/abs/1512.03385.
-Implementation conventions and parameter counts: docs/cifar10_models.md.
+Implementation conventions and parameter counts: experiments/reverse_kd/README.md.
 Import directly from this module until shared model exports are coordinated.
 """
 from torch import nn

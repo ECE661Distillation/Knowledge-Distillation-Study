@@ -1,54 +1,73 @@
 # CIFAR-10 Reverse KD（ke）
 
-## 问题与比较组
+研究较小的 **ResNet-20 教师是否能提升 ResNet-56 学生**。比较三组：teacher CE、student CE、student CE+KD。先完成开发检查，再确定正式实验参数；不预设 KD 有提升。
 
-研究较小的 ResNet-20 教师是否能提升较大的 ResNet-56 学生。先比较学生自身的监督基线与 reverse KD；不预设蒸馏一定有效。
+## 模型与数据
 
-| ID | 模型与角色 | 目标 | 用途 |
+模型依据 [ResNet 原论文 §4.2](https://arxiv.org/abs/1512.03385)，采用标准 CIFAR 宽度，不能与 CIFAR-100 的 x4 模型混用：
+
+| 模型 | 各阶段残差块数 | 通道 | 10类参数量（含BN仿射参数） |
 | --- | --- | --- | --- |
-| teacher-ce | ResNet-20，10 类 | CE | 训练并验证固定教师；记录其准确率与规模 |
-| student-ce | ResNet-56，10 类 | CE | 主要对照组 |
-| student-kd | 同结构 ResNet-56，固定 ResNet-20 教师 | 明确加权的 CE + 经典 KD | 与 student-ce 配对比较 |
+| ResNet-20 | 3/3/3 | 16/32/64 | 269,722 |
+| ResNet-56 | 9/9/9 | 16/32/64 | 853,018 |
 
-DKD 不属于本实验的首轮主比较。ResNet-20/56 使用 CIFAR 标准宽度，不能用 CIFAR-100 的 8x4/32x4 替代。已实现 Option A shortcut 的标准宽度模型；具体结构、初始化与出处见 [模型说明](../../docs/cifar10_models.md)。正式实验使用前需固定该实现约定。
+输入 `[N,3,32,32]`，输出原始 logits `[N,10]`。使用 Conv-BN-ReLU-Conv-BN 的 post-activation block；Option A shortcut 以stride-2隔点采样并在通道两侧对称补零，不增加参数。Conv无bias，Kaiming normal fan_out；BN weight=1/bias=0；Linear normal std=0.01/bias=0。没有ImageNet max-pool或输出softmax，不承诺兼容外部预训练state-dict。
 
-## 公平比较与数据边界
+`src/data/cifar10.py` 仅使用官方训练集，通过 `src/data/splits.py` 固定分层划分训练/验证。训练可随机crop/flip，验证不随机增强；mean/std/augment由配置显式指定。划分索引与hash保存到本地，官方测试集不参与选参。
 
-- 训练/验证均来自 CIFAR-10 官方训练集；官方测试集仅在协议确定后用于最终评估，不用于选温度或权重。
-- 教师和两种学生使用同一固定训练/验证划分，教师只访问训练部分；不把 CIFAR-100 的索引或归一化参数照搬到 CIFAR-10。
-- student-ce 与 student-kd 配对使用相同学生初始化、训练种子、数据顺序/增强和训练预算。保存初始状态及独立 loader generator，避免构建/加载教师改变学生随机状态。
-- 首轮固定每个配对种子对应的教师；教师训练 seed 与学生 seed 分开记录。先共享一个验证合格的教师，之后明确教师变动是否属于研究变量。
-- KD 时教师 eval、冻结参数、no-grad，与学生接收同一批增强输入；教师 BN 不更新。训练预算匹配学生更新次数，另报 KD 额外耗时。
-- 模型选择使用相同验证指标与规则，不能对一种方法报 best、另一种报 last。
+## 代码入口与共享接口
 
-## 尚待确认的参数（不是正式运行配置）
+- `src/models/cifar_resnet.py`：`resnet20()` / `resnet56()`；直接从该模块导入。
+- `scripts/run_cifar10.py`：薄入口，复用 `scripts/run_cifar100.py` 的组装与epoch循环，显式选择CIFAR-10。
+- 共享 `src/train.py`、`src/evaluate.py`、`src/losses/`、`src/checkpoint.py`：训练、评估、CE/KD与恢复，不另写一套。
+- `src/teacher.py`：通过显式dataset/architecture/num_classes/model_factory支持ResNet-20；继续校验来源、权重hash、划分、完整验证和预处理。
+- `tests/test_cifar10_models.py`、`tests/test_cifar10_pipeline.py`：模型与接入测试。
 
-正式 `configs/cifar10/example.yaml` 仍为设计模板，不能直接运行。新增 `ce_pilot.yaml` / `kd_pilot.yaml` 只用于少量batch接线，其参数不属于正式协议。
+共享改动需zhonghan review：CIFAR划分helper提取到splits.py（旧导入和CIFAR-100索引/hash保留）；教师与CIFAR运行器新增可选关键字，默认CIFAR-100行为保留；源码指纹增加CIFAR-10依赖。MNIST代码未修改。
 
-| 项目 | 当前状态 | 确认时记录 |
-| --- | --- | --- |
-| 划分 | 待确认 | 验证比例、分层方式、split seed、索引及 SHA-256 |
-| 预处理 | 待确认 | CIFAR-10 归一化、训练增强、验证变换 |
-| 随机种子 | 待确认 | 配对训练 seed 列表、teacher seed；模板 42 为示例 |
-| 优化器与调度 | 待确认 | SGD 等选择、lr、momentum、weight decay、schedule |
-| 训练预算 | 待确认 | batch size、epoch、checkpoint 选择、设备 |
-| KD | 待确认 | 温度、CE/KD 权重、warmup、验证选参预算 |
-| 教师标准 | 待确认 | 完整训练定义、验证指标与来源 manifest |
+**恢复兼容性**：旧last.pt可能因共享源码指纹变化而拒绝在新版本恢复；保留旧运行并使用对应代码版本续跑，不绕过检查。不要删除被恢复运行引用的best checkpoint。
 
-PR #4 当前 KD 实现为 `T² * KL(teacher || student)`，按 batch mean 归约；CE 与 KD 在调用端独立加权。这是代码接口记录，不代表其权重/温度已获团队批准。优先复用该实现，不再定义第二个 kd_loss。
+## 快速验证
 
-## 交付与验收
+从仓库根目录运行，无需下载数据：
+```sh
+conda activate ece661-kd
+python -m scripts.check_environment
+python -m pytest -q
+python -m scripts.smoke_cifar10_models --device cpu
+# MPS可用时可将cpu换成mps
+```
 
-1. **模型**：实现 ResNet-20/56；输入 `[N,3,32,32]`、输出原始 logits `[N,10]`；验证前向、反向、参数量及结构。
-2. **数据**：固定划分、无训练/验证重叠、验证无随机增强、保存/复验 manifest。先用人工 targets 测试，不依赖下载。
-3. **接入**：共享代码经 PR #4 审阅合并 main 后接收；实现 CIFAR-10 的薄入口，复用训练/评估/损失/检查点，不复制训练循环。
-4. **调试**：合成数据验证后，再做明确标为 development 的少量真实数据/短程运行；验证中断恢复及教师冻结，不把调试准确率当研究结果。
-5. **正式实验**：参数协议确认后运行教师及配对学生比较；记录每个 seed、验证/最终测试准确率、参数量、FLOPs 定义、训练曲线和耗时。报告学生 KD 相对 CE 的配对准确率差，完整呈现正负结果。
+真实图片有界检查（首次需要下载时加 `--download`）：
+```sh
+python -m scripts.check_cifar10_real_data --download
+```
 
-运行数据、权重和日志保存在被忽略的 data/、checkpoints/、outputs/。只提交小型摘要和复现说明；禁止覆盖其他运行。
+该脚本运行CPU教师CE、CPU/MPS学生CE与KD，每次仅训练/验证各2个batch、batch=4；另用20张真实增强图片检查CPU恢复。已完成本机检查：161项测试通过，真实图片CE/KD与CPU恢复通过。小样本准确率/耗时不能代表正式效果或完整epoch速度；MPS不声称逐位重放。
 
-## 当前进度（2026-10-29）
+## 单独运行 CE / KD pilot
 
-已合入最新main，保留ResNet20/56；新增CIFAR-10训练/验证数据、pilot配置与薄入口，复用共享CIFAR运行器、训练/评估、KD、教师校验、恢复与记录。详细文件责任、兼容性变化和运行步骤见 [CIFAR-10接入说明](../../docs/cifar10_pipeline.md)。
+```sh
+python -m scripts.run_cifar10 --config configs/cifar10/ce_pilot.yaml --role teacher --download
+python -m scripts.run_cifar10 --config configs/cifar10/ce_pilot.yaml --role student
+```
 
-CPU/MPS合成接线与真实CIFAR-10少量batch的CE/KD均已验证；另完成20张真实图片的CPU恢复一致性检查，见 [真实pilot摘要](../../results/cifar10_real_pilot_checks_20261029.json)。这些均不是正式实验结果。正式超参数、完整教师、多seed比较和最终测试评估仍待完成。旧[接口对照](../../docs/reverse_kd_interfaces.md)与[团队周计划](../../docs/team_execution_plan.md)是10/26规划记录，最新实现状态以本说明为准。
+教师输出目录含 `best.pt` 和 `teacher_manifest.json`。准备本地KD配置：
+```sh
+cp configs/cifar10/kd_pilot.yaml outputs/kd_pilot.local.yaml
+```
+
+编辑本地文件：teacher_checkpoint填写教师manifest中的checkpoint_path，teacher_manifest填写该manifest实际路径。然后运行：
+```sh
+python -m scripts.run_cifar10 --config outputs/kd_pilot.local.yaml --role student
+```
+
+pilot教师只允许显式开启allow_unvalidated_teacher的非正式检查，不能用于baseline。需要MPS时修改本地配置的device。pilot默认归一化0.5、seed42、lr0.01、T4和权重等都只是调试设置，非团队已确认参数。
+
+## 正式实验前
+
+确认 `configs/cifar10/example.yaml` 中的划分、预处理、seed列表、优化器/调度、batch/epoch、KD温度/权重/warmup及教师质量要求；模板仍为provisional。CE/KD学生应匹配初始化、数据顺序/增强、更新预算和模型选择规则；教师eval/frozen/no-grad并只访问训练部分。共享KD使用 `T² KL(teacher || student)`、batch mean归约，CE/KD独立加权。
+
+待完成：有代表性的更长开发运行与速度测量、完整教师和配对多seed实验、CIFAR-100分量消融协议、最终测试集评估。
+
+数据、权重、原始日志、临时计划与验证JSON保存在被忽略的 `data/`、`checkpoints/`、`outputs/`；PR只需简述测试范围、结果和限制，不逐次提交过程记录。
