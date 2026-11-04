@@ -1,5 +1,11 @@
 # Yanpei — MNIST preliminary pilots
 
+## Next stage: formal study and final presentation
+
+YYP's tasks **YYP-01/02/03/04** and acceptance criteria are in the [shared final plan](../../docs/final_plan.md). Keep historical results below unchanged. First add a reviewed formal workflow while retaining bounded debug/pilot behavior; the current runner rejects formal labels, so changing YAML status alone does not implement formal experiments.
+
+Rerun teacher/student CE and KD with the current shared implementation, compare T=1/4/8/20 under fixed weights/budget, and implement a missing-class CE/KD control with explicit teacher/student data-access manifests. Deliver all conditions for one paired seed before additional repeats; target three. Report full-class and omitted-class metrics and a confusion matrix. Connect MNIST to DZH's shared final-evaluation interface; select settings/checkpoints using validation, then evaluate frozen models on the full official test set. Supply sourced tables, curves and presentation material, and coordinate the team's result format. Protocol decisions, dates and status live only in the shared plan; usage stays here.
+
 ## Historical preliminary results
 
 The following 10-epoch, seed-42 runs completed on 2026-10-27. All are

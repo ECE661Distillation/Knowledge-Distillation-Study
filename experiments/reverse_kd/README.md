@@ -2,6 +2,12 @@
 
 研究较小的 **ResNet-20 教师是否能提升 ResNet-56 学生**。比较三组：teacher CE、student CE、student CE+KD。先完成开发检查，再确定正式实验参数；不预设 KD 有提升。
 
+## 本阶段交付
+
+NK 的 **NK-01/02/03/04**、日期与验收见 [final 计划](../../docs/final_plan.md)。先定 CIFAR-10 正式 CE/KD 配置和完整 epoch 容量，再交付完整教师及配对学生 CE/KD；先完成 1 个配对 seed，目标 3 个。接入 DZH 牵头的最终评估入口，在验证选模冻结后评估完整官方测试集，并提交有来源的比较图和讲述。
+
+同时与 DZH 对齐 CIFAR-100 教师交接及完整 DKD 配方，按相同教师/划分/seed 做 TCKD-only、NCKD-only；消融只改变活动分量。等 CIFAR-100 教师时可继续本方向工作。已有真实图片有界检查只是流程验证，不能充当正式 reverse KD 结果。
+
 ## 模型与数据
 
 模型依据 [ResNet 原论文 §4.2](https://arxiv.org/abs/1512.03385)，采用标准 CIFAR 宽度，不能与 CIFAR-100 的 x4 模型混用：

@@ -2,6 +2,12 @@
 
 研究：MNIST 经典 KD、CIFAR-10 reverse KD、CIFAR-100 KD/DKD 与可选的减少学生数据实验。
 
+## 当前阶段：面向 final presentation 的完整交付
+
+**先读 [两周目标、分工与验收清单](docs/final_plan.md)。** 按 2026-11-03 起两周暂以 11/17 倒排，实际课程日期待核实。统一计划说明当前证据、DZH/NK/YYP 的任务 ID、交付物、依赖、截止点、正式实验与最终评估缺口，以及给 GPT 的接手请求。
+
+本阶段从“流程接通与初步检查”推进到“正式比较 → 最终测试 → 可复现结果 → 完整演示”。MNIST 当前仅有历史 pilot；CIFAR 正式配置仍待共同确认。任务分配不代表参数已定稿，也不把尚未实现的正式 MNIST/最终测试/减少数据入口视为已有功能。
+
 ## 快速开始
 
 团队环境：Apple Silicon、macOS 14+、Python 3.11.15。Intel Mac 或 Linux/CUDA 的兼容配置须另行验证，见[环境说明](docs/environment.md)。
@@ -23,9 +29,9 @@ python -m scripts.smoke
 
 | 成员 | 长期分支 | 主要范围 |
 | --- | --- | --- |
-| Ke Ning（NK） | ke-dev | CIFAR-10 reverse KD、CIFAR-100 分量消融 |
-| Zhonghan Dai（DZH） | zhonghan-dev | CIFAR-100 教师/学生基线、KD、完整 DKD、教师共享 |
-| Yanpei Yu（YYP） | yanpei-dev | MNIST、可选扩展与结果整理 |
+| Ke Ning（NK） | ke-dev | CIFAR-10 完整比较、CIFAR-100 分量消融、对应图表与讲述 |
+| Zhonghan Dai（DZH） | zhonghan-dev | CIFAR-100 教师/学生基线、KD/DKD、教师共享、共享最终评估与集成 |
+| Yanpei Yu（YYP） | yanpei-dev | MNIST 正式模式/温度/缺类实验、结果汇总与演示稿整合；减少数据为可选扩展 |
 
 从最新 main 开发；相关修改集中在个人分支，以阶段性 PR 交付，至少一名队友 review。使用 merge commit，保留长期分支。命令与冲突处理见[Git 教程](docs/git_workflow.md)；共享模块边界和 AI 修改规则见 [CONTRIBUTING.md](CONTRIBUTING.md) / [AGENTS.md](AGENTS.md)。
 

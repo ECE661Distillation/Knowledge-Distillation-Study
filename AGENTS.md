@@ -1,5 +1,7 @@
 # Coding agent instructions
 
+Current stage: work toward a complete final presentation. Read docs/final_plan.md before planning work, then CONTRIBUTING.md, docs/experiment_protocol.md and the relevant experiment README/configs/code. Use the member's task IDs, dependencies and acceptance criteria; update that plan with status and evidence as work is delivered. The presentation date is tentative and protocol/seed proposals are not team agreement. Distinguish implemented code, pilot evidence and completed formal experiments. MNIST formal mode, final test-set evaluation and reduced-data orchestration are pending at the audited baseline; do not claim them implemented without inspecting subsequent changes. The durable phase plan is intentionally tracked; daily/debug plans remain ignored.
+
 Inspect repository structure, relevant code and git status before editing. Identify intended files before broad changes. Preserve existing work and make the smallest useful changes; justify any unrelated refactoring.
 
 Do not silently change shared signatures. Avoid other members' experiment files unless necessary and explicitly justified. Follow ownership in CONTRIBUTING.md. Never delete results or checkpoints.
