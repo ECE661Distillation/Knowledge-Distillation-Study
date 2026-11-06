@@ -1,0 +1,31 @@
+# Proposed CIFAR-10 KD protocol, not approved and never an automatic training launch.
+# Schedule inspired by akamaster/pytorch_resnet_cifar10 trainer.py; our held-out
+# validation split and fixed 0.5 normalization are project-specific proposals.
+status: provisional
+purpose: baseline
+seed: 42
+device: mps
+cpu_threads: 2
+dataset:
+  name: cifar10
+  root: data
+  student_fraction: 1.0
+  teacher_fraction: 1.0
+  validation_fraction: 0.1
+  split_seed: 42
+  preprocessing:
+    mean: [0.5, 0.5, 0.5]
+    std: [0.5, 0.5, 0.5]
+    augment: true
+model: {teacher: resnet20, student: resnet56}
+training:
+  batch_size: 128
+  epochs: 200
+  optimizer: {name: sgd, learning_rate: 0.1, momentum: 0.9, weight_decay: 0.0001}
+  scheduler: {name: multistep, milestones: [100, 150], gamma: 0.1}
+# Initial KD proposal only; review temperature/weight and teacher quality together.
+loss: {name: kd, ce_weight: 1.0, kd_weight: 1.0, temperature: 4.0, warmup_epochs: 0}
+allow_unvalidated_teacher: false
+teacher_checkpoint: null
+teacher_manifest: null
+output_directory: outputs/cifar10-kd-s42
