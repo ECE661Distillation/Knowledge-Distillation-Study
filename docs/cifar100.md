@@ -8,6 +8,7 @@ DZH 负责教师/学生 CE 基线、KD、完整 DKD与教师共享；NK 负责 T
 | --- | --- |
 | [baseline_reference.yaml](../configs/cifar100/baseline_reference.yaml) | 缺省参数的 CE 模板；补齐并确认后才可用于正式运行 |
 | [baseline_candidate.yaml](../configs/cifar100/baseline_candidate.yaml) | CE 候选配置，status: provisional；须与所有正式训练参数一起由团队确认 |
+| [baseline_agreed_s42.yaml](../configs/cifar100/baseline_agreed_s42.yaml) | 2026-11-06 用户确认已与 NK 共同同意，授权本机依次启动 seed-42 Teacher CE / Student CE 各 240 轮；数值与候选相同，仅状态及输出目录不同 |
 | [kd_table1_candidate.yaml](../configs/cifar100/kd_table1_candidate.yaml) | 与 NK PR #9 相同的 Table 1 KD 候选；CE/KD=1/1、20 轮预热 |
 | [dkd_reference.yaml](../configs/cifar100/dkd_reference.yaml) | 已补齐与 CE 候选相同的首个 seed、划分、设备和日程；完整 DKD，仍为 provisional，教师路径待交接 |
 | [kd_reference.yaml](../configs/cifar100/kd_reference.yaml) | 单独保留的 0.1 CE + 0.9 KD、无预热模板；不是 Table 1 对照 |
@@ -22,7 +23,7 @@ DZH 负责教师/学生 CE 基线、KD、完整 DKD与教师共享；NK 负责 T
 ## 第二周：DZH 与 NK 的对接
 
 按 [NK 的第二周计划及配置提案（PR #9）](https://github.com/ECE661Distillation/Knowledge-Distillation-Study/pull/9)
-准备。DZH 本轮完成配置对齐、教师验收入口与集成检查；正式参数共同确认、完整教师训练和实际交接仍是后续步骤。
+准备。DZH 已完成配置对齐、教师验收入口与集成检查；用户随后确认与 NK 已共同同意并授权首个 seed 的本机 CE 训练，实际教师交接仍待完整训练与验收。
 本分支的 Table 1 KD 文件沿用 NK 的原文件，不修改他的 CIFAR-10、TCKD/NCKD 文件，也不合并他的 PR。
 
 共同协议提案：ResNet-32x4 → ResNet-8x4；固定分层 45k/5k、split seed 42；
@@ -60,6 +61,16 @@ mean=(0.5071,0.4867,0.4408)、std=(0.2675,0.2565,0.2761)；验证只做 ToTensor
 随后仅将已确认的配置改为 agreed 并提交，确保训练来源干净可追溯。
 本轮补齐 YAML 和 schema 验证不代表共同批准，开发检查不能作为正式训练的前几轮续接。
 
+2026-11-06 后续授权：用户确认已与 NK 共同同意并要求启动本机训练。
+因此单独保存 baseline_agreed_s42.yaml（agreed），保留原候选及所有历史快照；
+授权执行 Teacher CE → 独立 Student CE，均 seed 42、240 轮，数值协议不变，
+共用上述固定划分，不恢复开发断点。按本机单轮外推合计约 37.5 小时，
+本次队列使用 48 小时总时限，失败时停止后续任务，保留每轮断点。
+队列等待首次接电后才开始训练和计时；运行中若改用电池且电量降至 10% 则停止，保留已有断点，需人工检查后恢复。
+训练在独立、干净的本地代码副本中执行，避免日常开发改变正在运行的来源。
+教师最低验证 accuracy 尚未给出，后续接收验收前必须明确；本次授权不自动启动
+KD/DKD/分量条件或额外学生 seeds，也不上传教师权重。
+
 执行顺序：先集成并通过全部测试；本机 GPU 上顺序测量 teacher CE、student CE，
 避免两个任务争抢 8GB 统一内存。确认正式预算后先训练独立 teacher CE 和 student CE；
 教师完成 240 轮并通过验收后，DZH 接 KD/Full DKD，NK 接 TCKD/NCKD。
@@ -80,8 +91,8 @@ TCKD 用 logsumexp 聚合其余类；NCKD 精确去掉目标 logits，而非有�
 先按[环境说明](environment.md)验证。以下为正式训练入口；运行前须由团队共同确认参数并将对应配置标记为 status: agreed。provisional 配置会在访问数据前被拒绝。
 
 ```sh
-python -m scripts.run_cifar100 --config configs/cifar100/baseline_candidate.yaml --role teacher
-python -m scripts.run_cifar100 --config configs/cifar100/baseline_candidate.yaml --role student
+python -m scripts.run_cifar100 --config configs/cifar100/baseline_agreed_s42.yaml --role teacher
+python -m scripts.run_cifar100 --config configs/cifar100/baseline_agreed_s42.yaml --role student
 ```
 
 教师完成并经双方验收后，在本地蒸馏配置填入实际 checkpoint/manifest，再按已确认配置运行：
