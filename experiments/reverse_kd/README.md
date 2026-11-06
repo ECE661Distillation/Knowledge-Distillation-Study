@@ -86,9 +86,30 @@ pilot教师只允许显式开启allow_unvalidated_teacher的非正式检查，�
 | KD | CE weight=1、KD weight=1、T=4、无 warmup；只接收完整且验证通过的 CE 教师 |
 | 模型选择 | 复用 runner：按完整验证集最高 accuracy 保存 best；同分保留较早 checkpoint |
 
-训练日程参考 [CIFAR ResNet 实现的 trainer.py](https://github.com/akamaster/pytorch_resnet_cifar10/blob/master/trainer.py)。
-本项目的训练/验证划分及 0.5 归一化不同于该实现，属于待确认的项目选择，
-不能称为原论文实验复现。候选值不修改已有 pilot、旧 checkpoint 或历史结果。
+参考核对：[CIFAR ResNet trainer.py 固定版本 d5489e8](https://github.com/akamaster/pytorch_resnet_cifar10/blob/d5489e8995e81e91ce6b1d69dcc98ad579b0b153/trainer.py)
+支持上述 200 epochs、batch 128、SGD 参数和 100/150 衰减日程；本 runner 在每轮
+训练结束后 step，因此 epochs 1–100/101–150/151–200 的 lr 分别是 0.1/0.01/0.001。
+这是实现参考的日程；[He 等原论文 §4.2](https://arxiv.org/pdf/1512.03385)
+在 32k/48k iterations 衰减，64k iterations 停止。本项目 45k、batch 128 时每轮
+352 次更新，200 epochs 共 70,400 次更新，衰减在 35,200/52,800 次后，非精确复现。
+
+差异：参考实现用全部 50k 训练图及官方测试集验证，并用 ImageNet mean/std；
+本项目保留 5k 验证集、mean/std=0.5，不访问测试集。两者都有 pad=4 的随机 crop
+和 p=0.5 的水平 flip，但本项目先 crop 后 flip，参考次序相反；本项目 num_workers=0、
+MPS，参考 CUDA/多 worker。这些选择改变了更新次数、随机序列及数值行为。
+
+KD 使用 [Hinton 等 §2](https://arxiv.org/pdf/1503.02531) 的温度匹配与 T² 梯度缩放；
+代码等价于 [MDistiller KD](https://github.com/megvii-research/mdistiller/blob/a08d46f10d6102bd6e3f258ca5ac880b020ea259/mdistiller/distillers/KD.py)
+的 batch-mean KL(teacher || student)。T=4、CE/KD=1/1、无 warmup 是本项目候选值；
+上述 CE 训练参考没有确立这组 reverse KD 参数，不能据此声称已验证其最优性。
+
+Student CE/KD 共用 ResNet-56、训练/划分 seed、预处理、优化器、调度及模型选择规则。
+共享 runner 在构造学生后通过 fork_rng 加载冻结教师，隔离教师构造对学生 RNG 的影响；
+shuffle 有独立 generator，num_workers=0。CPU/MPS 合成图片接入测试分别核对实际初始
+state_dict、增强后的输入及标签顺序完全相同，不只比较 seed 字段。
+这不保证跨设备逐位一致，也不要求两组在参数更新后预测一致。
+正式运行仍需确认 seed 列表、候选 KD 参数、教师质量标准和训练预算。
+候选值不修改已有 pilot、旧 checkpoint 或历史结果。
 
 新增的短时测量入口复用本项目的数据增强、训练梯度检查、SGD 和验证函数：
 

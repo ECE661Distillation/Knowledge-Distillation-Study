@@ -1,5 +1,5 @@
 # Proposed CIFAR-10 CE protocol, not approved and never an automatic training launch.
-# Schedule inspired by akamaster/pytorch_resnet_cifar10 trainer.py; our held-out
+# Schedule: akamaster/pytorch_resnet_cifar10@d5489e8 trainer.py; our held-out
 # validation split and fixed 0.5 normalization are project-specific proposals.
 status: provisional
 purpose: baseline

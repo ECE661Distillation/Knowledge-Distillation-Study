@@ -1,5 +1,5 @@
-# Unapproved ablation proposal: paired with baseline_candidate.yaml and the
-# DKD loss proposal in dkd_reference.yaml. Keep the active coefficient unchanged.
+# Unapproved Table 1-style proposal: Zhao et al., Sec 3.2 / Appendix A.4.
+# CE and the single active distillation term each have weight 1, not Full DKD beta=8.
 # DZH + Ke must agree the common protocol and verified teacher before training.
 status: provisional
 purpose: baseline
@@ -38,7 +38,7 @@ loss:
   nckd_weight: 0.0
   temperature: 4.0
   warmup_epochs: 20
-output_directory: outputs/cifar100-tckd-s42
+output_directory: outputs/cifar100-table1-tckd-s42
 teacher_checkpoint: null
 teacher_manifest: null
 allow_unvalidated_teacher: false

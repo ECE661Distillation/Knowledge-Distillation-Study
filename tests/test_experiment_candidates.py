@@ -13,6 +13,7 @@ from src.utils import load_config
 
 @pytest.mark.parametrize("dataset,method", [
     ("cifar10", "ce"), ("cifar10", "kd"), ("cifar100", "tckd"), ("cifar100", "nckd"),
+    ("cifar100", "kd_table1"),
 ])
 def test_candidates_are_complete_but_not_approved(dataset, method):
     config = load_config(f"configs/{dataset}/{method}_candidate.yaml")
@@ -36,24 +37,40 @@ def test_cifar10_ce_and_kd_have_matched_student_protocols():
         assert ce[key] == kd[key]
     assert ce["loss"]["ce_weight"] == kd["loss"]["ce_weight"]
     assert ce["output_directory"] != kd["output_directory"]
+    assert ce["training"] == {
+        "batch_size": 128, "epochs": 200,
+        "optimizer": {"name": "sgd", "learning_rate": 0.1, "momentum": 0.9, "weight_decay": 0.0001},
+        "scheduler": {"name": "multistep", "milestones": [100, 150], "gamma": 0.1},
+    }
+    assert kd["loss"] == {"name": "kd", "ce_weight": 1.0, "kd_weight": 1.0,
+                          "temperature": 4.0, "warmup_epochs": 0}
 
 
-def test_cifar100_ablations_keep_common_baseline_and_full_dkd_coefficients():
+def test_cifar100_table1_unit_weights_are_distinct_from_full_dkd():
     baseline = load_config("configs/cifar100/baseline_candidate.yaml")
     full = load_config("configs/cifar100/dkd_reference.yaml")
+    assert full["loss"] == {"name": "dkd", "ce_weight": 1.0, "tckd_weight": 1.0,
+                            "nckd_weight": 8.0, "temperature": 4.0, "warmup_epochs": 20}
     for method, active, inactive in (("tckd", "tckd_weight", "nckd_weight"),
                                      ("nckd", "nckd_weight", "tckd_weight")):
         config = load_config(f"configs/cifar100/{method}_candidate.yaml")
         for key in ("seed", "device", "cpu_threads", "dataset", "model", "training"):
             assert config[key] == baseline[key]
-        assert config["loss"][active] == full["loss"][active]
+        assert config["loss"][active] == 1.0
         assert config["loss"][inactive] == 0
         for key in ("ce_weight", "temperature", "warmup_epochs"):
             assert config["loss"][key] == full["loss"][key]
+    kd = load_config("configs/cifar100/kd_table1_candidate.yaml")
+    for key in ("seed", "device", "cpu_threads", "dataset", "model", "training"):
+        assert kd[key] == baseline[key]
+    assert kd["loss"] == {"name": "kd", "ce_weight": 1.0, "kd_weight": 1.0,
+                          "temperature": 4.0, "warmup_epochs": 20}
+    standard_kd = load_config("configs/cifar100/kd_reference.yaml")
+    assert standard_kd["loss"]["ce_weight"] == 0.1 and standard_kd["loss"]["kd_weight"] == 0.9
 
 
-@pytest.mark.parametrize("method", ["tckd", "nckd"])
-@pytest.mark.parametrize("epoch", [1, 10, 20])
+@pytest.mark.parametrize("method", ["tckd", "nckd", "kd_table1"])
+@pytest.mark.parametrize("epoch", [1, 10, 20, 40])
 def test_100_class_ablation_matches_independent_probability_loss_and_gradient(method, epoch):
     config = load_config(f"configs/cifar100/{method}_candidate.yaml")["loss"]
     rng = torch.Generator().manual_seed(19)
@@ -66,14 +83,12 @@ def test_100_class_ablation_matches_independent_probability_loss_and_gradient(me
     if method == "tckd":
         p = torch.stack([p[mask], (p * ~mask).sum(1)], dim=1)
         q = torch.stack([q[mask], (q * ~mask).sum(1)], dim=1)
-        weight = config["tckd_weight"]
-    else:
+    elif method == "nckd":
         p, q = p[~mask].reshape(4, 99), q[~mask].reshape(4, 99)
         p, q = p / p.sum(1, keepdim=True), q / q.sum(1, keepdim=True)
-        weight = config["nckd_weight"]
     distillation = F.kl_div(p.log(), q, reduction="batchmean") * temperature ** 2
-    expected = (config["ce_weight"] * F.cross_entropy(student, target)
-                + min(epoch / config["warmup_epochs"], 1.0) * weight * distillation)
+    # Independent unit-weight Table 1 objective, not weights copied from the config.
+    expected = F.cross_entropy(student, target) + min(epoch / 20, 1.0) * distillation
     objective = StudentObjective(config)
     objective.begin_epoch(epoch)
     actual = objective.distill(student, teacher, target)
