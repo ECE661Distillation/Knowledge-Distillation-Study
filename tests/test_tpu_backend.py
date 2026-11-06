@@ -23,14 +23,18 @@ def test_missing_tpu_package_fails_before_dataset_access(monkeypatch):
 
 def test_explicit_tpu_uses_highest_precision_and_checks_hardware(monkeypatch):
     precision = []
+    selected = []
     device = SimpleNamespace(type="tpu", index=None)
     api = SimpleNamespace(current_accelerator=lambda: device, is_available=lambda: True,
-                          device_count=lambda: 1)
+                          device_count=lambda: 1, set_device_index=selected.append)
     fake = SimpleNamespace(tpu=object(), device=lambda name: device, accelerator=api,
                            set_float32_matmul_precision=precision.append)
     monkeypatch.setattr(accelerator, "torch", fake)
     assert accelerator.choose_tpu("tpu") is device
     assert precision == ["highest"]
+    device.index = 0
+    assert accelerator.choose_tpu("tpu:0") is device
+    assert selected == [0]
     api.is_available = lambda: False
     with pytest.raises(ValueError, match="unavailable"):
         accelerator.choose_tpu("tpu")

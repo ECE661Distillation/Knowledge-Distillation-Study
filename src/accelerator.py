@@ -20,6 +20,8 @@ def choose_tpu(name):
             raise ValueError("TPU hardware is unavailable")
         if device.index is not None and device.index >= accelerator.device_count():
             raise ValueError("TPU device index is unavailable")
+        if device.index is not None:
+            accelerator.set_device_index(device.index)
         # TorchTPU defaults to reduced MXU precision even for float32 tensors.
         # Preserve this project's float32 comparison; do not silently enable BF16.
         torch.set_float32_matmul_precision("highest")
