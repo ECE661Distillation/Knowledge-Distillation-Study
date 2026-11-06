@@ -3,6 +3,7 @@ import random
 from pathlib import Path
 import torch
 from src.utils import atomic_torch_save, sha256_file
+from src.accelerator import tpu_initialized, get_tpu_rng, set_tpu_rng
 
 
 def validate_best_checkpoint(best_checkpoint):
@@ -26,6 +27,8 @@ def save_training_state(path, model, optimizer, scheduler, generator, **metadata
         rng["cuda"] = torch.cuda.get_rng_state_all()
     if torch.backends.mps.is_available():
         rng["mps"] = torch.mps.get_rng_state()
+    if tpu_initialized():
+        rng["tpu"] = get_tpu_rng()
     state = {"version": 1, "model": model.state_dict(),
              "optimizer": optimizer.state_dict(),
              "scheduler": scheduler.state_dict() if scheduler is not None else None,
@@ -51,6 +54,8 @@ def load_training_state(path, model, optimizer, scheduler, generator, *, expecte
         validate_best_checkpoint(metadata.get("best_checkpoint"))
     if (scheduler is None) != (state["scheduler"] is None):
         raise ValueError("Resume scheduler differs")
+    if "tpu" in state["rng"] and not tpu_initialized():
+        raise ValueError("Cannot restore TPU RNG without an initialized TPU")
     model.load_state_dict(state["model"])
     optimizer.load_state_dict(state["optimizer"])
     if scheduler is not None:
@@ -62,4 +67,6 @@ def load_training_state(path, model, optimizer, scheduler, generator, *, expecte
         torch.cuda.set_rng_state_all(state["rng"]["cuda"])
     if "mps" in state["rng"] and torch.backends.mps.is_available():
         torch.mps.set_rng_state(state["rng"]["mps"])
+    if "tpu" in state["rng"]:
+        set_tpu_rng(state["rng"]["tpu"])
     return metadata

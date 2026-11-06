@@ -16,16 +16,22 @@ def load_config(path):
 def seed_everything(seed):
     random.seed(seed)
     torch.manual_seed(seed)
+    from src.accelerator import tpu_initialized
+    if tpu_initialized():
+        torch.tpu.manual_seed_all(seed)
 
 def choose_device(name="cpu"):
+    if name == "tpu" or isinstance(name, str) and name.startswith("tpu:"):
+        from src.accelerator import choose_tpu
+        return choose_tpu(name)
     if name == "auto":
         name = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
     try:
         device = torch.device(name)
     except (RuntimeError, TypeError, ValueError) as error:
-        raise ValueError("Supported devices are cpu, mps, cuda[:index], or auto; TPU is unvalidated") from error
+        raise ValueError("Supported devices are cpu, mps, cuda[:index], tpu[:index], or auto") from error
     if device.type not in ("cpu", "mps", "cuda"):
-        raise ValueError("Supported devices are cpu, mps and cuda; TPU is unvalidated")
+        raise ValueError("Supported devices are cpu, mps, cuda and tpu")
     if device.type == "mps" and not torch.backends.mps.is_available():
         raise ValueError("MPS unavailable; select cpu")
     if device.type == "cuda":
@@ -46,6 +52,8 @@ def save_checkpoint(path, model, config):
     atomic_torch_save({"model": model.state_dict(), "config": config}, path)
 
 def atomic_torch_save(value, path):
+    from src.accelerator import portable_checkpoint
+    value = portable_checkpoint(value)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:

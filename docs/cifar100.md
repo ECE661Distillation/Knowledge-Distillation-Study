@@ -108,7 +108,41 @@ python -m scripts.run_cifar100 --config configs/cifar100/dkd_reference.yaml --ro
 
 训练逐批检查有限损失/梯度，有限梯度不裁剪；验证检查有限 CE，检查点原子替换。CPU 已测试精确恢复，MPS 已测试续训；不保证跨设备/版本逐位一致。
 
-当前只支持单设备，无混合精度/分布式实现。CUDA 必须在已获准的目标设备用 [cuda_smoke.yaml](../configs/cifar100/cuda_smoke.yaml) 预检；不能把 MPS 速度换算成云费用。API、远程 GPU/TPU、持久化存储与停机预算需先确认；脚本不管理云账单。
+当前只支持单设备，无混合精度/分布式实现。CUDA 必须在已获准的目标设备用 [cuda_smoke.yaml](../configs/cifar100/cuda_smoke.yaml) 预检；不能把 MPS 速度换算成云费用。TPU 使用下述独立试跑入口。API、远程 GPU/TPU、持久化存储与停机预算需先确认；训练脚本不管理云账单。
+
+## 课程 TPU 的有界试跑
+
+用户已批准先用课程单芯片 v6e-1 的 1–2 小时试跑做兼容性与计时验证。
+本次按默认 Flex-start 申请两小时，报价 $1.35/h、预留上限 $2.70；不自动延长，结束需停止会话。
+报价取决于课程后台，不能把该价格当作其他云账户价格或把 Mac 耗时当作 TPU 耗时。
+key 只用于课程服务，不能加入源码、配置、报告或 Git；SSH 私钥及原始试跑记录留在 ignored outputs。
+
+设备必须显式设为 tpu，使用独立 Linux/TorchTPU 环境；auto 不会选择 TPU，也不会在 TPU 出错时退回 CPU。
+参考 [TorchTPU 安装](https://torchtpu.readthedocs.io/en/latest/get_started_on_a_vm/)、
+[公开 API](https://torchtpu.readthedocs.io/en/latest/api_reference/) 与
+[数值精度](https://torchtpu.readthedocs.io/en/latest/numerical_precision/)。
+TorchTPU 对 float32 的默认 MXU 精度可能低于本项目约定，因此显式使用 highest，保持 float32、无 AMP，记录实际包版本。
+硬件、软件和实现指纹的改变必须记录，不能拼接旧 MPS 曲线。运行中的本地教师继续使用其冻结副本。
+
+先用 [tpu_smoke.yaml](../configs/cifar100/tpu_smoke.yaml) 做两批接线，或运行
+[完整试跑检查](../scripts/check_cifar100_tpu.py)：
+
+```sh
+python -m scripts.check_cifar100_tpu --download \
+  --output /mnt/group/kd-tpu-trial-UNIQUE_ID --data-root data
+```
+
+检查入口按固定容差比较 CPU/TPU 五种目标的损失与学生梯度、两种 ResNet 输出、学生模型梯度，
+并验证 TPU RNG/SGD 检查点恢复及 CPU 可移植保存。只有这些检查通过才继续实际数据计时。
+沿用 45k/5k、split SHA、seed 42、batch 64、优化器和损失系数；不读官方测试集，不改变损失公式。
+计时使用两批 pilot 教师，再对 CE/KD/DKD 各做两轮 development：第一轮包含首次编译，第二轮用于稳态外推。
+该教师无研究质量资格，所有结果均非正式；不能据此比较方法精度或代替后续完整教师。
+--smoke-only 将学生检查也限制为两批且不外推运行费用。
+
+CPU 保存的模型/优化器及 TPU RNG 状态支持同实现/配置的恢复；不允许将旧 MPS 中途断点
+绕过配置/代码校验接到 TPU。新增后端改变实现指纹，旧运行应使用其原代码副本恢复。
+本地完整教师在结束并验收后，可通过保留原 manifest/config/SHA 的交接流程另用于 TPU 学生；试跑不需要上传它。
+课程项目会话会删除机器磁盘，完成的日志/检查点和报告须保存在 /mnt/group，并在停机前核对下载副本。
 
 ## 教师交接
 

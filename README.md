@@ -41,4 +41,4 @@ python -m scripts.smoke
 
 CIFAR-100 流水线支持 CE/KD/DKD 与分量消融。正式训练参数须由团队共同确认；baseline 配置为 provisional 时，入口拒绝启动。MNIST 已有初步运行，CIFAR-10 已有开发入口；两者完整研究比较、减少数据和最终测试集评估仍待完成。
 
-`data/`、`checkpoints/`、`outputs/` 是被忽略的本地文件；`results/` 仅存实验汇总及必要来源说明，临时验证记录放 `outputs/`。不要提交数据集、权重、密钥或原始运行日志。CUDA 需目标机预检，当前 runner 不支持 TPU；付费资源和实际权重外部上传均需确认。
+`data/`、`checkpoints/`、`outputs/` 是被忽略的本地文件；`results/` 仅存实验汇总及必要来源说明，临时验证记录放 `outputs/`。不要提交数据集、权重、密钥或原始运行日志。CUDA 需目标机预检；实验性单芯片 TorchTPU 支持须按 [CIFAR-100 指南](docs/cifar100.md)完成独立环境、数值和断点检查；付费资源和实际权重外部上传均需确认。
