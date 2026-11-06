@@ -8,7 +8,9 @@ DZH 负责教师/学生 CE 基线、KD、完整 DKD与教师共享；NK 负责 T
 | --- | --- |
 | [baseline_reference.yaml](../configs/cifar100/baseline_reference.yaml) | 缺省参数的 CE 模板；补齐并确认后才可用于正式运行 |
 | [baseline_candidate.yaml](../configs/cifar100/baseline_candidate.yaml) | CE 候选配置，status: provisional；须与所有正式训练参数一起由团队确认 |
-| [kd_reference.yaml](../configs/cifar100/kd_reference.yaml)、[dkd_reference.yaml](../configs/cifar100/dkd_reference.yaml) | 蒸馏模板，仍为 provisional；须确认参数并填教师路径 |
+| [kd_table1_candidate.yaml](../configs/cifar100/kd_table1_candidate.yaml) | 与 NK PR #9 相同的 Table 1 KD 候选；CE/KD=1/1、20 轮预热 |
+| [dkd_reference.yaml](../configs/cifar100/dkd_reference.yaml) | 已补齐与 CE 候选相同的首个 seed、划分、设备和日程；完整 DKD，仍为 provisional，教师路径待交接 |
+| [kd_reference.yaml](../configs/cifar100/kd_reference.yaml) | 单独保留的 0.1 CE + 0.9 KD、无预热模板；不是 Table 1 对照 |
 | [baseline_pilot.yaml](../configs/cifar100/baseline_pilot.yaml)、[baseline_runtime_check.yaml](../configs/cifar100/baseline_runtime_check.yaml)、[student_development.yaml](../configs/cifar100/student_development.yaml) | 小批量/完整单轮/三轮开发检查，均不是正式基线 |
 | [模型](../src/models/resnet.py)、[数据](../src/data/cifar100.py)、[损失组合](../src/losses/objective.py) | ResNet-32x4/8x4、固定划分及 CE/KD/DKD/分量目标 |
 | [运行入口](../scripts/run_cifar100.py)、[架构说明](architecture.md) | 配置校验、共享循环、教师与恢复接口 |
@@ -16,6 +18,52 @@ DZH 负责教师/学生 CE 基线、KD、完整 DKD与教师共享；NK 负责 T
 参数以 YAML 为准。候选配置使用官方训练集分层 45,000/5,000 划分，训练/划分种子均为 42；正式划分、种子、日程及损失系数须由团队共同定稿。验证无随机增强，官方测试集不用于选参。
 
 共享 split SHA-256：`f0008f524affef214421f01b87c5fe122e39ddda464dd5ef12977f22b7177e78`。教师只看训练部分；在全部 50,000 张图片上训练的外部教师已见过本项目验证集，不能直接替换。
+
+## 第二周：DZH 与 NK 的对接
+
+按 [NK 的第二周计划及配置提案（PR #9）](https://github.com/ECE661Distillation/Knowledge-Distillation-Study/pull/9)
+准备。DZH 本轮完成配置对齐、教师验收入口与集成检查；正式参数共同确认、完整教师训练和实际交接仍是后续步骤。
+本分支的 Table 1 KD 文件沿用 NK 的原文件，不修改他的 CIFAR-10、TCKD/NCKD 文件，也不合并他的 PR。
+
+共同协议提案：ResNet-32x4 → ResNet-8x4；固定分层 45k/5k、split seed 42；
+SGD、batch 64、240 epochs、lr 0.05、momentum 0.9、weight decay 5e-4；
+每轮结束更新 scheduler，150/180/210 轮结束后 lr ×0.1。
+训练增强为 RandomCrop(32,padding=4) → RandomHorizontalFlip → ToTensor → Normalize，
+mean=(0.5071,0.4867,0.4408)、std=(0.2675,0.2565,0.2761)；验证只做 ToTensor/Normalize。
+使用单设备 float32、num_workers=0，无混合精度。以完整 5k 验证 accuracy 选 best，
+相同 accuracy 保留更早轮次；CE 为辅助报告，不另作 tie-breaker。官方测试集留到协议冻结后的最终评估，现阶段不读取。
+
+令 w(e)=min(e/20,1)，e 从 1 开始，蒸馏项均包含一次 T² 和 batch mean：
+
+| 条件 | 总目标 | 配置/负责人 |
+| --- | --- | --- |
+| Teacher CE / Student CE | CE | baseline_candidate.yaml / DZH |
+| Table 1 KD | CE + w(e) × KD | kd_table1_candidate.yaml / DZH，沿用 NK 提案 |
+| TCKD-only | CE + w(e) × TCKD | tckd_candidate.yaml / NK PR #9 |
+| NCKD-only | CE + w(e) × NCKD | nckd_candidate.yaml / NK PR #9 |
+| Full DKD | CE + w(e) × (TCKD + 8 × NCKD) | dkd_reference.yaml / DZH |
+
+[论文 §3.2、附录 A.2/A.4](https://arxiv.org/pdf/2203.08679)支持 Table 1 单位权重及
+20 轮线性预热的这一解释；这是本项目拟采用的解释，待 NK 共同复核。
+单位 NCKD 与 β=8 Full DKD 同时改变分量和系数，不能解释为仅增加 TCKD 的效果。
+我们的 45k 训练集、验证选 best 和 MPS 均不同于作者协议，不能宣称精确复现论文精度。
+
+首轮候选 seed 为 42；重复实验建议学生 seeds=[42,43,44]，所有方法共用 split seed 42。
+建议先固定一名 seed-42 完整 CE 教师，在各学生 seed 下复用同一 checkpoint/manifest/hash；
+这衡量固定教师下的学生训练变异，不包含重新训练教师的变异。每个 seed 下 CE/KD/DKD
+及对应分量条件配对学生初始化、增强和 shuffle 顺序；不得用上一个方法的学生权重初始化下一个方法。
+首个 seed 及不同 seed 的配置/输出目录应独立保存，不能原地改配置后恢复旧断点。
+报告每个 seed 的 accuracy、配对差值以及三次结果的 mean±sample SD（ddof=1）。
+
+正式启动前共同确认：上述协议与预热解释、seed/教师映射、训练设备与预算、
+教师最低完整验证 accuracy（由团队选定，不把论文测试精度当验收阈值）、选模规则。
+随后仅将已确认的配置改为 agreed 并提交，确保训练来源干净可追溯。
+本轮补齐 YAML 和 schema 验证不代表共同批准，开发检查不能作为正式训练的前几轮续接。
+
+执行顺序：先集成并通过全部测试；本机 GPU 上顺序测量 teacher CE、student CE，
+避免两个任务争抢 8GB 统一内存。确认正式预算后先训练独立 teacher CE 和 student CE；
+教师完成 240 轮并通过验收后，DZH 接 KD/Full DKD，NK 接 TCKD/NCKD。
+共享参数、训练实现或依赖变更后重新检查兼容性；不绕过恢复身份校验。
 
 ## 损失约定
 
@@ -36,6 +84,13 @@ python -m scripts.run_cifar100 --config configs/cifar100/baseline_candidate.yaml
 python -m scripts.run_cifar100 --config configs/cifar100/baseline_candidate.yaml --role student
 ```
 
+教师完成并经双方验收后，在本地蒸馏配置填入实际 checkpoint/manifest，再按已确认配置运行：
+
+```sh
+python -m scripts.run_cifar100 --config configs/cifar100/kd_table1_candidate.yaml --role student
+python -m scripts.run_cifar100 --config configs/cifar100/dkd_reference.yaml --role student
+```
+
 已有数据时不加 --download。恢复同一角色/配置时加 `--resume outputs/<previous-run>/last.pt`，不要另起重复作业。Pilot 限一轮且不可恢复；development 最多五轮；`--stop-after-epoch` 可按原配置在轮次边界停止。
 
 每个输出目录保存 config.yaml、split.json、metadata.json、environment.txt、metrics.jsonl、summary.json、best.pt/last.pt；教师另有 teacher_manifest.json。best.pt 是模型与配置，last.pt 另含优化器、日程、RNG 和 shuffle 状态。恢复要求配置、角色、划分、实现和教师文件校验值匹配，并在加载训练状态前确认旧 best.pt 存在且 SHA-256 匹配。生成每份教师清单前再次校验最佳模型，包括最终清单；文件缺失或变化时立即报错。恢复新建运行目录，最佳模型可能仍在之前的目录，以 summary.json 路径/SHA 为准。已作废的运行不得恢复或用作教师。
@@ -50,6 +105,37 @@ python -m scripts.run_cifar100 --config configs/cifar100/baseline_candidate.yaml
 2. 确认私有存储位置与上传授权后，分享 best.pt、原始 teacher_manifest.json、config.yaml、split.json、metrics.jsonl、metadata.json、environment.txt；last.pt 另作恢复备份。普通 Git 不保存权重。
 3. Git 中只记访问说明、checkpoint/manifest SHA、架构、seed、配置/划分/代码来源、完成/最佳轮次与验证指标。接收端先校验 SHA，再设置本地 teacher_checkpoint/teacher_manifest，保持 allow_unvalidated_teacher: false。
 4. 不为修正机器路径而改写原 manifest/config；loader 按实际文件 SHA 校验。NK 与 DZH 记录相同教师和划分 SHA；不删除被后续运行引用的旧最佳模型。
+
+接收方使用[教师验收入口](../scripts/verify_cifar100_teacher.py)。先从发送方取得
+checkpoint SHA、原始 manifest SHA 和双方确认的最低 accuracy；不要只对收到的文件计算
+新 SHA 后把它当作发送方校验值。路径由接收方传入，原清单中的发送方绝对路径无需改写。
+命令中的大写值必须替换为实际交接值，MINIMUM_ACCURACY 是 0–1 的比例：
+
+```sh
+python -m scripts.verify_cifar100_teacher \
+  --config configs/cifar100/dkd_reference.yaml \
+  --checkpoint /actual/local/best.pt \
+  --manifest /actual/local/teacher_manifest.json \
+  --split /actual/local/split.json \
+  --checkpoint-sha256 CHECKPOINT_SHA256_FROM_SENDER \
+  --manifest-sha256 MANIFEST_SHA256_FROM_SENDER \
+  --minimum-accuracy MINIMUM_ACCURACY \
+  --output outputs/teacher-receipt/verification.json
+```
+
+入口不下载数据、不读官方测试集；它核对两个 SHA、完整训练状态、保存/本机划分、
+模型/config 与原清单的一致性，再冻结模型并完整复算验证集。
+accuracy 容差为一张验证图片（5k 时 0.0002）；CE 容差为 rtol=1e-4、atol=1e-5，
+失败须调查，不自动放宽。复算 accuracy 仍必须达到双方确认的门槛。
+最后再次核对原始教师文件未改变，写入一个全新本地 JSON，不覆盖旧验收记录。
+仍需人工审阅完整曲线、metadata、environment 和代码来源；通过工具不代替共同批准。
+显式加 --allow-development 仅可验开发接线，输出永远不会把它认证为正式教师。
+
+交接前打包完整来源文件；如 best.pt 位于更早的恢复目录，按 summary.json 指向的实际路径
+取文件，并附上连续运行/恢复链的全部 metrics.jsonl。上传位置和实际上传需先获授权。
+NK 收到同一包后运行上述命令，把两个 SHA、split SHA、复算指标和确认结果交回 DZH。
+只有双方验收后，才在各自本地 KD/DKD/分量配置中填 teacher_checkpoint/teacher_manifest，
+保持 allow_unvalidated_teacher: false。没有已验证完整教师时，不填假路径或复用开发教师。
 
 ## 验证与参考
 
