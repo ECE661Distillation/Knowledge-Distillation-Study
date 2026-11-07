@@ -87,7 +87,7 @@ The schedule below accelerates the original proposal to reserve more time for an
 
 **YYP — MNIST**
 
-- [ ] Address PR #5 review feedback and integrate with shared KD utilities.
+- [x] Address PR #5 review feedback and integrate with shared KD utilities (completed and merged via PR #6).
 - [ ] Complete the temperature-sweep implementation and initial comparisons.
 - [ ] Implement missing-digit transfer with an equivalent restricted-data CE baseline.
 - [ ] Prepare overall accuracy, omitted-class accuracy, and confusion-matrix outputs.

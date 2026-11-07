@@ -43,9 +43,12 @@ changes the number of updates per epoch. Single-seed results cannot establish
 stable improvements or be compared directly to paper accuracies. Shared loss code
 removes the target logit exactly instead of the reference's finite -1000 mask.
 
-All candidates remain provisional. DZH + Ke must finalize the common seed list,
-preprocessing/split, schedule, warmup interpretation and model-selection rule;
-copy these into Full DKD's currently incomplete template too. Use identical student
+All candidates remain provisional. DZH has filled Full DKD's seed, split, device
+and output settings in [PR #10](https://github.com/ECE661Distillation/Knowledge-Distillation-Study/pull/10),
+which is still open as of 2026-11-07; those updates are not yet in main or this branch.
+After integration, DZH + Ke must confirm the common seed list, preprocessing/split,
+schedule, warmup interpretation and model-selection rule. Teacher paths still await
+the verified checkpoint handoff. Use identical student
 initialization/shuffle seeds and the same complete CE teacher checkpoint/manifest/hash
 for KD, TCKD, NCKD and Full DKD. No pilot teacher or test-set tuning. Logs/weights
 stay local. Existing runs retain their original configs; do not relabel historical
