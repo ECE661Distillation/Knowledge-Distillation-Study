@@ -118,5 +118,110 @@ alone does not reproduce them. Checkpoints contain weights/config without
 optimizer/RNG resume. Separate KD expects locally generated baseline
 metadata; moving original archives requires resolving their local paths.
 
-Temperature sweeps and Missing-class work remain later PRs. No course key,
-SSH, TPU, paid API or cloud budget was used in this integration.
+No course key, SSH, TPU, paid API or cloud budget was used in the historical integration.
+
+## Temperature and missing-class studies
+
+Current work follows NK's PR #9 README, Near-Term Action Items (November 5–9):
+implementation and initial comparisons this week; complete first-pass MNIST
+results target November 16. Shared KD integration is already complete in PR #6.
+Work stays on `yanpei-dev`; commit requires Yanpei's confirmation.
+
+`experiments/mnist/study.py` reuses the existing pilot trainer and shared
+`StudentObjective`; it does not change shared training/model/loss interfaces.
+The study configs reference the existing debug/pilot configs, preserving their
+split, seeds, CE/KD weights, optimizer, epoch limits and preliminary labels.
+Formal mode and official-test evaluation remain separate, unimplemented work.
+
+- Temperature: fresh matched CE student and KD students at T=1/4/8/20,
+  all using the same frozen teacher and full training portion.
+- Missing class: a local CPU generator with `selection_seed: 42` selects digit
+  **2** before looking at results. Both CE and KD students receive the identical
+  training subset with every 2 removed, preserve ten outputs, and are evaluated
+  on the unchanged ten-class validation set. The teacher retains all classes
+  from the full training portion; its soft targets are queried only on images
+  available to the student. No extra labeled or unlabeled images are used.
+- Missing-class KD uses fixed T=4, CE/KD=0.5/0.5, chosen independently of the
+  sweep results. These are provisional pilot choices, not team-finalized
+  research settings or a guarantee of reproducing the paper's exact protocol.
+- Students share initial weights and shuffle seed. Within each comparison they
+  share data order, batch size and epochs. Full versus restricted training has
+  fewer optimizer steps for the restricted subset; their accuracy difference
+  is not a controlled KD-versus-CE comparison. Gains use the matching CE subset.
+
+From the repository root, in the existing `ece661-kd` environment:
+
+```sh
+# Bounded real-data wiring check: 512 train / 256 validation, two epochs.
+python -m experiments.mnist.study --config configs/mnist/study_debug.yaml
+
+# Preliminary full-split comparisons; reuse a verified existing teacher.
+python -m experiments.mnist.study --config configs/mnist/study_pilot.yaml --teacher-run outputs/BASELINE_RUN_ID
+
+# Optional individual stage; same data/teacher verification applies.
+python -m experiments.mnist.study --config configs/mnist/study_pilot.yaml --teacher-run outputs/BASELINE_RUN_ID --stages missing_class
+```
+
+`BASELINE_RUN_ID` must contain both original supervised baselines and their
+metadata. Teacher reuse checks configuration, checkpoint hash, split fingerprint,
+exact train/validation indices, and re-evaluated validation accuracy. Without
+`--teacher-run`, a new full-training-portion teacher is trained once. Historical
+pilot/checkpoint files are never rewritten. Fresh runs use unique directories.
+
+Each study saves `accuracy.csv` (accuracy fractions, matched CE gains in percentage
+points), `per_class.csv`, per-condition histories and confusion matrices (true
+rows, predicted columns), the exact data-access indices/hashes, teacher identity,
+source/config snapshots and Git/device provenance. Selection uses best overall
+validation accuracy, earliest tie. Omitted-class metrics are taken at that same
+checkpoint, not selected independently. All results stay debug/preliminary and
+single-seed; no official test examples are evaluated.
+
+Plot saved results with a Python interpreter that already has matplotlib:
+
+```sh
+python -m experiments.mnist.report outputs/STUDY_RUN_ID
+```
+
+The plotter reads saved JSON/CSV only and needs no PyTorch, images or checkpoints.
+It creates PNG/PDF curves, a temperature comparison and missing-class confusion
+plots in a new `figures/` directory. It refuses to overwrite existing figures.
+Matplotlib is optional and not added to the pinned team training environment;
+a separate existing plotting interpreter may be used. No package installation
+is performed by either entry point. Outputs, figures and weights remain ignored.
+
+### Local preliminary comparison — November 6, 2026
+
+One seed (42), ten epochs per student, CPU with two threads. The teacher
+checkpoint from the October 27 baselines was reused after hash/data-access
+checks and complete validation re-evaluation (98.4333%). Full-data students
+used 54,000 training examples; missing-2 students used 48,638, removing all
+5,362 training examples labeled 2. Validation remained 6,000 examples,
+including 596 examples of digit 2.
+
+| Condition | Overall validation accuracy | Digit-2 validation accuracy |
+|---|---:|---:|
+| Full-data CE | 98.2333% | 97.9866% |
+| Full-data KD, T=1 | 98.3833% | 98.3221% |
+| Full-data KD, T=4 | 98.3667% | 96.8121% |
+| Full-data KD, T=8 | 98.2167% | 97.4832% |
+| Full-data KD, T=20 | 98.2167% | 97.9866% |
+| Missing-2 CE | 88.5667% | 0.0000% |
+| Missing-2 KD, T=4 | 96.4667% | 78.6913% |
+
+T=1 led this single-seed temperature pilot by 0.15 percentage points over
+matched CE; that small difference does not establish a stable temperature
+ranking or KD benefit. Missing-2 KD improved overall accuracy by 7.9 percentage
+points over restricted-data CE, with 469/596 omitted-class examples correct.
+This supports knowledge transfer under this particular pilot setup; it is not
+an exact reproduction claim or a multi-seed conclusion.
+
+Full/restricted students completed 4,220/3,800 optimizer steps respectively.
+Compare KD to its matching CE baseline; do not attribute full-versus-restricted
+differences solely to distillation. Checkpoints were selected by overall
+validation accuracy, not omitted-class accuracy.
+
+Local artifacts: `outputs/mnist-study-pilot-s42-20261106T205527359355-0500/` (tables, histories, source/config snapshots,
+`data_access.json`, `provenance.json`, `summary.json`, and PNG/PDF figures).
+The source was main-base `88f073d` plus the uncommitted MNIST files captured
+in that run; HEAD alone does not reproduce it. Historical pilots/checkpoints
+remain unchanged. Official test data has not been evaluated.
