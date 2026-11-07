@@ -78,6 +78,10 @@ def test_dataset_split_transforms_and_explicit_download(fake_data):
     torch.testing.assert_close(validation[0][0], validation[0][0], rtol=0, atol=0)
     assert len(training.dataset.transform.transforms) == 4
     assert len(validation.dataset.transform.transforms) == 2
+    crop, flip, _, normalize = training.dataset.transform.transforms
+    assert crop.size == (32, 32) and crop.padding == 4 and flip.p == 0.5
+    assert list(normalize.mean) == preprocessing["mean"]
+    assert list(normalize.std) == preprocessing["std"]
     assert FakeCifar10.calls == [{"train": True, "download": False}]
     cifar10_training_sets("unused", 0.25, 42, download=True, preprocessing=preprocessing)
     assert FakeCifar10.calls[-1]["download"] is True
@@ -131,6 +135,22 @@ def test_real_teacher_and_student_ce_then_kd(fake_data, config, tmp_path, monkey
     import src.models.cifar_resnet as models
     factory = models.resnet56
     initial_students = []
+    from scripts import run_cifar100 as shared_runner
+    original_train_epoch = shared_runner.train_epoch
+    training_inputs = []
+
+    def record_training_inputs(model, loader, *args, **kwargs):
+        recorded = []
+        training_inputs.append(recorded)
+
+        def batches():
+            for x, y in loader:
+                recorded.append((x.clone(), y.clone()))
+                yield x, y
+
+        return original_train_epoch(model, batches(), *args, **kwargs)
+
+    monkeypatch.setattr(shared_runner, "train_epoch", record_training_inputs)
 
     def student_factory():
         model = factory()
@@ -160,10 +180,15 @@ def test_real_teacher_and_student_ce_then_kd(fake_data, config, tmp_path, monkey
         assert not metadata["test_set_used"] and not metadata["is_research_result"]
         assert metadata["training_code_sha256"]
         assert (output / "last.pt").is_file()
-    # Same seed means identical initial student and augmentations before its first update.
+    # Check both initialization and actual shuffled/augmented batches, not just config seeds.
     assert len(initial_students) == 2
     for key in initial_students[0]:
         torch.testing.assert_close(initial_students[0][key], initial_students[1][key], rtol=0, atol=0)
+    assert len(training_inputs) == 3  # teacher CE, student CE, student KD
+    assert len(training_inputs[1]) == len(training_inputs[2]) == 2
+    for ce_batch, kd_batch in zip(training_inputs[1], training_inputs[2]):
+        for ce_value, kd_value in zip(ce_batch, kd_batch):
+            torch.testing.assert_close(ce_value, kd_value, rtol=0, atol=0)
     ce_first = rows(student_output)[0]
     assert record["loss_components"]["ce"] != 0
     assert ce_first["training_examples"] == record["training_examples"]

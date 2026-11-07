@@ -68,6 +68,68 @@ pilot教师只允许显式开启allow_unvalidated_teacher的非正式检查，�
 
 确认 `configs/cifar10/baseline_reference.yaml` 中的划分、预处理、seed列表、优化器/调度、batch/epoch；模板为CE且仍为provisional，KD参数另按 `kd_pilot.yaml` 的字段结构制定正式配置。还需确认温度/权重/warmup及教师质量要求。CE/KD学生应匹配初始化、数据顺序/增强、更新预算和模型选择规则；教师eval/frozen/no-grad并只访问训练部分。共享KD使用 `T² KL(teacher || student)`、batch mean归约，CE/KD独立加权。
 
-待完成：有代表性的更长开发运行与速度测量、完整教师和配对多seed实验、CIFAR-100分量消融协议、最终测试集评估。
+待完成：正式训练协议确认、完整教师和配对多seed实验、CIFAR-100分量消融协议、最终测试集评估。
+
+## 本轮候选配置与训练前检查
+
+`configs/cifar10/ce_candidate.yaml` 共用于 Teacher CE 和 Student CE；
+`configs/cifar10/kd_candidate.yaml` 用于 Student KD。两者都是尚未批准的
+`purpose: baseline`、`status: provisional`，当前正式入口会拒绝启动。
+
+| 设置 | 本轮提案（须确认） |
+| --- | --- |
+| 数据 | 官方训练集固定分层 45,000/5,000；split seed 42；不访问测试集 |
+| 预处理 | 沿用 pilot 的 mean/std=0.5；训练 crop/flip，验证无随机增强 |
+| 训练 | MPS，batch 128，200 epochs，SGD lr=0.1、momentum=0.9、weight decay=0.0001 |
+| 调度 | 第 100/150 epoch 后学习率乘 0.1 |
+| 首轮 seed | 42；重复实验另行约定，不能把一个 seed 当成稳定结论 |
+| KD | CE weight=1、KD weight=1、T=4、无 warmup；只接收完整且验证通过的 CE 教师 |
+| 模型选择 | 复用 runner：按完整验证集最高 accuracy 保存 best；同分保留较早 checkpoint |
+
+参考核对：[CIFAR ResNet trainer.py 固定版本 d5489e8](https://github.com/akamaster/pytorch_resnet_cifar10/blob/d5489e8995e81e91ce6b1d69dcc98ad579b0b153/trainer.py)
+支持上述 200 epochs、batch 128、SGD 参数和 100/150 衰减日程；本 runner 在每轮
+训练结束后 step，因此 epochs 1–100/101–150/151–200 的 lr 分别是 0.1/0.01/0.001。
+这是实现参考的日程；[He 等原论文 §4.2](https://arxiv.org/pdf/1512.03385)
+在 32k/48k iterations 衰减，64k iterations 停止。本项目 45k、batch 128 时每轮
+352 次更新，200 epochs 共 70,400 次更新，衰减在 35,200/52,800 次后，非精确复现。
+
+差异：参考实现用全部 50k 训练图及官方测试集验证，并用 ImageNet mean/std；
+本项目保留 5k 验证集、mean/std=0.5，不访问测试集。两者都有 pad=4 的随机 crop
+和 p=0.5 的水平 flip，但本项目先 crop 后 flip，参考次序相反；本项目 num_workers=0、
+MPS，参考 CUDA/多 worker。这些选择改变了更新次数、随机序列及数值行为。
+
+KD 使用 [Hinton 等 §2](https://arxiv.org/pdf/1503.02531) 的温度匹配与 T² 梯度缩放；
+代码等价于 [MDistiller KD](https://github.com/megvii-research/mdistiller/blob/a08d46f10d6102bd6e3f258ca5ac880b020ea259/mdistiller/distillers/KD.py)
+的 batch-mean KL(teacher || student)。T=4、CE/KD=1/1、无 warmup 是本项目候选值；
+上述 CE 训练参考没有确立这组 reverse KD 参数，不能据此声称已验证其最优性。
+
+Student CE/KD 共用 ResNet-56、训练/划分 seed、预处理、优化器、调度及模型选择规则。
+共享 runner 在构造学生后通过 fork_rng 加载冻结教师，隔离教师构造对学生 RNG 的影响；
+shuffle 有独立 generator，num_workers=0。CPU/MPS 合成图片接入测试分别核对实际初始
+state_dict、增强后的输入及标签顺序完全相同，不只比较 seed 字段。
+这不保证跨设备逐位一致，也不要求两组在参数更新后预测一致。
+正式运行仍需确认 seed 列表、候选 KD 参数、教师质量标准和训练预算。
+候选值不修改已有 pilot、旧 checkpoint 或历史结果。
+
+新增的短时测量入口复用本项目的数据增强、训练梯度检查、SGD 和验证函数：
+
+```sh
+python -m scripts.profile_cifar10 --config configs/cifar10/ce_candidate.yaml \
+  --role teacher --steps 3 --warmup 1 --validation-steps 2 --max-seconds 45 \
+  --output outputs/cifar10-teacher-timing.json
+```
+
+学生 CE 使用 `--role student`；学生 KD 换成 `kd_candidate.yaml`。
+已有输出不会覆盖，不下载数据，不写模型权重。KD 只使用**未训练的冻结教师**测计算开销，
+没有教师质量或精度含义。预算在 batch 间检查，正在执行的设备操作可能超过时限。
+少量 batch 外推不包含 checkpoint I/O、持续温升、冷启动或不同硬件差异。
+
+已获 Ke 许可并完成教师/学生各 3 个完整 epoch 的 development 检查，
+每轮使用完整训练/验证划分；loss/梯度、checkpoint 校验及状态加载检查通过。
+状态加载检查未追加训练，不声称验证了 MPS 逐位重放。这些运行仍不属于正式结果，
+日志和权重保留在本地 `outputs/`，验证摘要见 PR。
+下一步确认候选协议并取得长时间运行许可，再另建已确认的完整实验配置；
+KD 填入真实教师 manifest 与 checkpoint 路径。
+不要通过更改配置或源码绕过已有 checkpoint 的恢复一致性检查。
 
 数据、权重、原始日志、临时计划与验证JSON保存在被忽略的 `data/`、`checkpoints/`、`outputs/`；PR只需简述测试范围、结果和限制，不逐次提交过程记录。
