@@ -1,0 +1,3 @@
+run_id,dataset,method,seed,student_fraction,accuracy,parameters,flops,config_path,git_commit,teacher_sha256
+cifar100-teacher-ce-baseline-s42-20261107T022352708765Z,cifar100,teacher_ce,42,1.0,0.7852,7433860,2166081536,configs/cifar100/baseline_agreed_s42.yaml,b63d07c19b2632958dc4f73fd0b7d085e5663198,
+cifar100-student-ce-baseline-s42-20261107T071713049271Z,cifar100,student_ce,42,1.0,0.715,1233540,354142208,configs/cifar100/baseline_agreed_s42.yaml,b63d07c19b2632958dc4f73fd0b7d085e5663198,
