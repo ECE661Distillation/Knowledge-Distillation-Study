@@ -1,0 +1,44 @@
+# Unapproved Table 1-style proposal: Zhao et al., Sec 3.2 / Appendix A.4.
+# CE and the single active distillation term each have weight 1, not Full DKD beta=8.
+# DZH + Ke must agree the common protocol and verified teacher before training.
+status: provisional
+purpose: baseline
+seed: 42
+device: mps
+cpu_threads: 2
+dataset:
+  name: cifar100
+  root: data
+  student_fraction: 1.0
+  teacher_fraction: 1.0
+  validation_fraction: 0.1
+  split_seed: 42
+model:
+  teacher: resnet32x4
+  student: resnet8x4
+training:
+  batch_size: 64
+  epochs: 240
+  optimizer:
+    name: sgd
+    learning_rate: 0.05
+    weight_decay: 0.0005
+    momentum: 0.9
+  scheduler:
+    name: multistep
+    milestones:
+    - 150
+    - 180
+    - 210
+    gamma: 0.1
+loss:
+  name: nckd
+  ce_weight: 1.0
+  tckd_weight: 0.0
+  nckd_weight: 1.0
+  temperature: 4.0
+  warmup_epochs: 20
+output_directory: outputs/cifar100-table1-nckd-s42
+teacher_checkpoint: null
+teacher_manifest: null
+allow_unvalidated_teacher: false

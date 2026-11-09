@@ -24,7 +24,7 @@ DZH 负责教师/学生 CE 基线、KD、完整 DKD与教师共享；NK 负责 T
 
 按 [NK 的第二周计划及配置提案（PR #9）](https://github.com/ECE661Distillation/Knowledge-Distillation-Study/pull/9)
 准备。2026-11-07，DZH 已完成配置对齐、教师验收入口、集成检查及首个 seed 的教师/学生 CE 完整训练，最佳模型通过完整验证集复算。教师质量门槛尚未共同约定，实际共享及接收方验收仍待 NK/DZH 确认；技术复核通过不等于已获教师质量批准。
-本分支的 Table 1 KD 文件沿用 NK 的原文件，不修改他的 CIFAR-10、TCKD/NCKD 文件，也不合并他的 PR。
+本分支已从 main 集成 NK 的 PR #9 与 YYP 的 PR #11。Table 1 KD 文件沿用 NK 的原文件，CIFAR-10 与 TCKD/NCKD 候选、路线图及消融定义保持主分支版本。
 
 共同协议提案：ResNet-32x4 → ResNet-8x4；固定分层 45k/5k、split seed 42；
 SGD、batch 64、240 epochs、lr 0.05、momentum 0.9、weight decay 5e-4；
@@ -40,8 +40,8 @@ mean=(0.5071,0.4867,0.4408)、std=(0.2675,0.2565,0.2761)；验证只做 ToTensor
 | --- | --- | --- |
 | Teacher CE / Student CE | CE | baseline_candidate.yaml / DZH |
 | Table 1 KD | CE + w(e) × KD | kd_table1_candidate.yaml / DZH，沿用 NK 提案 |
-| TCKD-only | CE + w(e) × TCKD | tckd_candidate.yaml / NK PR #9 |
-| NCKD-only | CE + w(e) × NCKD | nckd_candidate.yaml / NK PR #9 |
+| TCKD-only | CE + w(e) × TCKD | tckd_candidate.yaml / NK，已集成 PR #9 |
+| NCKD-only | CE + w(e) × NCKD | nckd_candidate.yaml / NK，已集成 PR #9 |
 | Full DKD | CE + w(e) × (TCKD + 8 × NCKD) | dkd_reference.yaml / DZH |
 
 [论文 §3.2、附录 A.2/A.4](https://arxiv.org/pdf/2203.08679)支持 Table 1 单位权重及
@@ -89,7 +89,7 @@ NK 路线图中 Nov 3–9 的目标是集成、共同定稿、启动长训练与
 | 启动完整 Teacher CE / 独立 Student CE | 两者均完成 240 轮，保存逐轮曲线、恢复状态与最佳模型；完整 5k 验证复算通过 |
 | 准备 Classical KD / Full DKD | 本地候选已绑定实际教师及原始 manifest，并核对来源/文件 SHA；仍为 provisional、allow_unvalidated_teacher=false，正式启动保护仍生效，未运行正式蒸馏 |
 | 教师共享与验证流程 | 发送/接收流程及验证工具完成；本地交接包逐文件校验通过。私有存储位置、实际上传/接收及 NK 验收尚未完成 |
-| 审查与合并 | PR #10 交付上述阶段；待 NK 审查，按团队流程合并。本分支不自行合并 main 或 NK PR #9 |
+| 审查与合并 | PR #10 交付上述阶段；已按 NK 意见集成 main 中的 PR #9/#11，待 NK 再次审查；本分支不自行将 PR #10 合入 main |
 
 NK/DZH 审查时明确记录教师质量门槛（0–1）、是否接受本教师及其选模规则；
 该门槛属于训练完成后的共同审查，不能用来声称训练前预注册。

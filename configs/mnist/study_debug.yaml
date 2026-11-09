@@ -1,0 +1,6 @@
+# Offline/local wiring check; not a research result.
+base_config: configs/mnist/debug.yaml
+temperatures: [1, 4, 8, 20]
+missing_class:
+  selection_seed: 42
+  temperature: 4.0
