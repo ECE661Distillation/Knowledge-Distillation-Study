@@ -108,7 +108,7 @@ def test_failed_best_checkpoint_write_preserves_previous_file(monkeypatch, tmp_p
     assert load_checkpoint(path, model) == {"seed": 42}
 
 
-@pytest.mark.parametrize("device", ["tpu", "xla", "meta", "unknown"])
+@pytest.mark.parametrize("device", ["xla", "meta", "unknown"])
 def test_unvalidated_backends_fail_explicitly(device):
     with pytest.raises(ValueError, match="Supported devices"):
         choose_device(device)

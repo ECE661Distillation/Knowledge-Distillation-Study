@@ -1,0 +1,25 @@
+# Explicitly authorized two-hour course v6e-1 trial; not a research result.
+# Requires TorchTPU; highest float32 precision, no automatic BF16 or CPU fallback.
+status: provisional
+purpose: pilot
+seed: 42
+device: tpu
+cpu_threads: 2
+dataset:
+  name: cifar100
+  root: data
+  student_fraction: 1.0
+  teacher_fraction: 1.0
+  validation_fraction: 0.1
+  split_seed: 42
+model:
+  teacher: resnet32x4
+  student: resnet8x4
+training:
+  batch_size: 64
+  epochs: 1
+  optimizer: {name: sgd, learning_rate: 0.05, weight_decay: 0.0005, momentum: 0.9}
+  scheduler: {name: none}
+loss: {name: ce, ce_weight: 1.0}
+pilot: {train_batches: 2, validation_batches: 2}
+output_directory: outputs/tpu-checks

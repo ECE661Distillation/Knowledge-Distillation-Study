@@ -132,6 +132,9 @@ def _synchronize(device):
         torch.cuda.synchronize(device)
     elif device.type == "mps":
         torch.mps.synchronize()
+    elif device.type == "tpu":
+        from src.accelerator import synchronize_tpu
+        synchronize_tpu()
 
 
 def run(config_path, role, *, download=False, resume=None, stop_after_epoch=None, dataset_name="cifar100"):
@@ -150,10 +153,10 @@ def run(config_path, role, *, download=False, resume=None, stop_after_epoch=None
     ):
         raise ValueError("stop_after_epoch must lie within the configured epoch range")
     torch.set_num_threads(config["cpu_threads"])
-    seed_everything(config["seed"])
     device = choose_device(config["device"])
     # Crash early if unavailable or unsupported; no silent device fallback.
     torch.zeros(1, device=device)
+    seed_everything(config["seed"])
     if dataset_name == "cifar10":
         from src.models.cifar_resnet import resnet20, resnet56
         from src.data.cifar10 import cifar10_training_sets
@@ -244,6 +247,10 @@ def run(config_path, role, *, download=False, resume=None, stop_after_epoch=None
         metadata.update(cuda_device_name=torch.cuda.get_device_name(device),
                         cuda_device_count=torch.cuda.device_count(),
                         cuda_runtime=torch.version.cuda)
+    elif device.type == "tpu":
+        metadata.update(tpu_backend="TorchTPU", tpu_version=importlib.metadata.version("torch_tpu"),
+                        float32_matmul_precision=torch.get_float32_matmul_precision(),
+                        automatic_mixed_precision=False)
     (output / "config.yaml").write_text(yaml.safe_dump(config, sort_keys=False))
     (output / "metadata.json").write_text(json.dumps(metadata, indent=2))
     packages = sorted(f"{d.metadata['Name']}=={d.version}" for d in importlib.metadata.distributions())

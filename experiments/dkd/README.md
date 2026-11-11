@@ -2,7 +2,29 @@
 
 DZH owns CE teacher/student baselines, KD and full DKD; Ke owns component ablations. Both reuse shared src/configs.
 
-Start with the [CIFAR-100 guide](../../docs/cifar100.md) for config status, loss definitions, entry points, teacher handoff and evidence. Current work is code/config review only; training remains stopped.
+Start with the [CIFAR-100 guide](../../docs/cifar100.md) for config status, loss definitions, entry points, teacher handoff and evidence. The user confirmed joint agreement and authorized local seed-42 Teacher CE then Student CE on 2026-11-06; bounded development checks remain separate.
+
+DZH's [week-two handoff](../../docs/cifar100.md#第二周dzh-与-nk-的对接) aligns
+CE, NK's Table 1 KD control and Full DKD, and provides a recipient-side teacher
+verification command. The approved CE configuration is baseline_agreed_s42.yaml;
+both approved seed-42 CE runs have completed 240 epochs. Their best checkpoints
+were reloaded on the full 5k validation split: teacher 78.52% (epoch 209), student
+71.50% (epoch 189), with the recorded accuracy/CE reproduced exactly. The
+[validated summary](../../results/cifar100_ce_validation_s42_20261107.csv) reports
+validation accuracy, parameters and the documented inference-FLOPs convention.
+
+The teacher's quality threshold is **not yet jointly agreed**. The user explicitly
+asks NK to inspect this open item in PR #10. A local handoff package and KD/Full DKD
+candidate configurations are prepared; candidates stay provisional and formal
+launches remain blocked. Checkpoint integrity and numerical revalidation do not
+grant quality approval. Actual private sharing and NK's recipient-side acceptance
+are pending. No teacher weights or raw logs are uploaded to Git.
+
+This delivers the week-two engineering/first-seed CE stage for review. NK's
+roadmap schedules first complete five-condition comparisons for Nov 10–16;
+formal KD/DKD and repetitions remain future work. Development timing runs are not
+formal results. NK's component candidates from merged PR #9 are integrated below;
+their mathematical definitions and provisional status are preserved.
 
 ## Ke: Table 1-style component comparison
 
@@ -43,10 +65,11 @@ changes the number of updates per epoch. Single-seed results cannot establish
 stable improvements or be compared directly to paper accuracies. Shared loss code
 removes the target logit exactly instead of the reference's finite -1000 mask.
 
-All candidates remain provisional. DZH has filled Full DKD's seed, split, device
-and output settings in [PR #10](https://github.com/ECE661Distillation/Knowledge-Distillation-Study/pull/10),
-which is still open as of 2026-11-07; those updates are not yet in main or this branch.
-After integration, DZH + Ke must confirm the common seed list, preprocessing/split,
+All distillation candidates remain provisional. This branch includes Full DKD's
+seed, split, device and output settings from
+[PR #10](https://github.com/ECE661Distillation/Knowledge-Distillation-Study/pull/10);
+the agreed seed-42 CE baselines are complete as recorded above.
+DZH + Ke must confirm the common seed list, preprocessing/split,
 schedule, warmup interpretation and model-selection rule. Teacher paths still await
 the verified checkpoint handoff. Use identical student
 initialization/shuffle seeds and the same complete CE teacher checkpoint/manifest/hash

@@ -10,7 +10,7 @@ def training_code_digest(dataset="cifar100"):
              "src/data/cifar100.py", "src/losses/kd.py", "src/losses/dkd.py", "src/losses/objective.py",
              "scripts/__init__.py", "src/__init__.py", "src/models/__init__.py",
              "src/data/__init__.py", "src/losses/__init__.py"]
-    names.append("src/data/splits.py")
+    names.extend(("src/data/splits.py", "src/accelerator.py"))
     if dataset == "cifar10":
         names = [name for name in names if name not in ("src/data/cifar100.py", "src/models/resnet.py")]
         names.extend(("scripts/run_cifar10.py", "src/data/cifar10.py", "src/models/cifar_resnet.py"))

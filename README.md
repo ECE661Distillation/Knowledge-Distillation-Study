@@ -245,4 +245,9 @@ git restore path/to/file
 
 CIFAR-100 流水线支持 CE/KD/DKD 与分量消融。正式训练参数须由团队共同确认；baseline 配置为 provisional 时，入口拒绝启动。MNIST 已有初步运行，CIFAR-10 已有开发入口；两者完整研究比较、减少数据和最终测试集评估仍待完成。
 
-`data/`、`checkpoints/`、`outputs/` 是被忽略的本地文件；`results/` 仅存实验汇总及必要来源说明，临时验证记录放 `outputs/`。不要提交数据集、权重、密钥或原始运行日志。CUDA 需目标机预检，当前 runner 不支持 TPU；付费资源和实际权重外部上传均需确认。
+2026-11-07：DZH 的 seed-42 CIFAR-100 教师/独立学生 CE 均已完成 240 轮，
+最佳模型完整 5k 验证复算为 78.52% / 71.50%；见[小型结果汇总](results/cifar100_ce_validation_s42_20261107.csv)
+与[来源及第二周审查项](docs/cifar100.md#第二周交付与待审查项2026-11-07)。
+教师质量门槛尚未共同约定，实际共享与 NK 验收仍待确认；正式 KD/Full DKD 尚未启动。
+
+`data/`、`checkpoints/`、`outputs/` 是被忽略的本地文件；`results/` 仅存实验汇总及必要来源说明，临时验证记录放 `outputs/`。不要提交数据集、权重、密钥或原始运行日志。CUDA 需目标机预检；实验性单芯片 TorchTPU 支持须按 [CIFAR-100 指南](docs/cifar100.md)完成独立环境、数值和断点检查；付费资源和实际权重外部上传均需确认。

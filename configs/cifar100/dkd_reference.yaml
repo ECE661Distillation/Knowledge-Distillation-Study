@@ -1,16 +1,17 @@
-# Proposed MDistiller DKD recipe. Fill nulls and agree settings before research runs.
+# Full DKD proposal aligned with baseline_candidate and NK's Table 1 comparison.
+# DZH + NK must confirm the protocol, budget and complete teacher before training.
 status: provisional
 purpose: baseline
-seed: null
-device: auto # Set cuda explicitly on a paid CUDA allocation.
+seed: 42
+device: mps
 cpu_threads: 2
 dataset:
   name: cifar100
   root: data
   student_fraction: 1.0
   teacher_fraction: 1.0
-  validation_fraction: null
-  split_seed: null
+  validation_fraction: 0.1
+  split_seed: 42
 model:
   teacher: resnet32x4
   student: resnet8x4
@@ -29,4 +30,4 @@ loss:
   nckd_weight: 8.0
   temperature: 4.0
   warmup_epochs: 20
-output_directory: outputs
+output_directory: outputs/cifar100-full-dkd-s42
