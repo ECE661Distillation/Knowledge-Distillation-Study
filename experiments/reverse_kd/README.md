@@ -68,7 +68,7 @@ pilot教师只允许显式开启allow_unvalidated_teacher的非正式检查，�
 
 确认 `configs/cifar10/baseline_reference.yaml` 中的划分、预处理、seed列表、优化器/调度、batch/epoch；模板为CE且仍为provisional，KD参数另按 `kd_pilot.yaml` 的字段结构制定正式配置。还需确认温度/权重/warmup及教师质量要求。CE/KD学生应匹配初始化、数据顺序/增强、更新预算和模型选择规则；教师eval/frozen/no-grad并只访问训练部分。共享KD使用 `T² KL(teacher || student)`、batch mean归约，CE/KD独立加权。
 
-待完成：正式训练协议确认、完整教师和配对多seed实验、CIFAR-100分量消融协议、最终测试集评估。
+后续：配对多 seed 实验、CIFAR-100 分量消融、最终测试集评估。
 
 ## 本轮候选配置与训练前检查
 
@@ -108,7 +108,7 @@ Student CE/KD 共用 ResNet-56、训练/划分 seed、预处理、优化器、�
 shuffle 有独立 generator，num_workers=0。CPU/MPS 合成图片接入测试分别核对实际初始
 state_dict、增强后的输入及标签顺序完全相同，不只比较 seed 字段。
 这不保证跨设备逐位一致，也不要求两组在参数更新后预测一致。
-正式运行仍需确认 seed 列表、候选 KD 参数、教师质量标准和训练预算。
+seed 42 已按下文协议完成；重复实验的 seed 列表与预算待确认。
 候选值不修改已有 pilot、旧 checkpoint 或历史结果。
 
 新增的短时测量入口复用本项目的数据增强、训练梯度检查、SGD 和验证函数：
@@ -128,8 +128,28 @@ python -m scripts.profile_cifar10 --config configs/cifar10/ce_candidate.yaml \
 每轮使用完整训练/验证划分；loss/梯度、checkpoint 校验及状态加载检查通过。
 状态加载检查未追加训练，不声称验证了 MPS 逐位重放。这些运行仍不属于正式结果，
 日志和权重保留在本地 `outputs/`，验证摘要见 PR。
-下一步确认候选协议并取得长时间运行许可，再另建已确认的完整实验配置；
-KD 填入真实教师 manifest 与 checkpoint 路径。
 不要通过更改配置或源码绕过已有 checkpoint 的恢复一致性检查。
 
 数据、权重、原始日志、临时计划与验证JSON保存在被忽略的 `data/`、`checkpoints/`、`outputs/`；PR只需简述测试范围、结果和限制，不逐次提交过程记录。
+
+## 首轮正式结果（seed 42）
+
+三组均在 MPS 上完成 200 轮，使用同一 45,000/5,000 固定训练/验证划分，
+训练提交为 `a3c1345`。学生 CE 与 KD 共用 ResNet-56、初始化 seed 42、
+增强及优化日程。KD 使用冻结的 ResNet-20 最佳权重，T=4、CE/KD 权重各 1，
+无蒸馏预热。按验证准确率选最佳权重，同分保留较早轮次。
+
+| 条件 | 最佳验证准确率 | 最佳轮次 | 最后一轮验证准确率 | 累计轮次用时 |
+| --- | ---: | ---: | ---: | ---: |
+| ResNet-20 教师 CE | 91.90% | 179 | 91.28% | 48.6 分钟 |
+| ResNet-56 学生 CE | 93.36% | 185 | 93.10% | 115.8 分钟 |
+| ResNet-56 学生 KD | 93.28% | 200 | 93.28% | 129.4 分钟 |
+
+KD 的最佳验证准确率低 0.08 个百分点（5,000 张中相差 4 张）。
+这次单 seed 比较未显示最佳验证准确率提升，需配对重复才能评估稳定性。
+三组均未使用官方测试集。
+
+[结果 CSV](../../results/cifar10_reverse_kd_validation_s42.csv)记录最佳验证准确率
+（0–1）、参数量、推理 FLOPs 和训练来源。FLOPs 按单张图片的 Conv2d/Linear
+计算，1 MAC = 2 FLOPs。CSV 的 `config_path` 指向原运行的本地配置快照，
+可凭 `run_id` 与本地日志配对。权重和逐轮曲线数据保存在本地。
