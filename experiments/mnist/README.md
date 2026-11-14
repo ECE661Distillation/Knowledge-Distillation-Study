@@ -168,13 +168,28 @@ exact train/validation indices, and re-evaluated validation accuracy. Without
 `--teacher-run`, a new full-training-portion teacher is trained once. Historical
 pilot/checkpoint files are never rewritten. Fresh runs use unique directories.
 
+To repeat the study with student seed 43 and the same seed-42 teacher, make
+local copies of the study and base YAML files. Point the study copy's
+`base_config` to the base copy, and set the base copy's `seed` to 43. Retain
+`dataset.split_seed` and `missing_class.selection_seed`. Run:
+
+```sh
+python -m experiments.mnist.study --config outputs/study_seed43.yaml \
+  --teacher-run outputs/BASELINE_RUN_ID --teacher-seed 42
+```
+
+`--teacher-seed` must match the teacher's saved configuration and checkpoint.
+When omitted, teacher reuse expects the configured student seed. Each study
+records `teacher_seed` and `student_seed` separately. Within a run, the CE and
+KD students still share the same initialization and shuffle seed.
+
 Each study saves `accuracy.csv` (accuracy fractions, matched CE gains in percentage
 points), `per_class.csv`, per-condition histories and confusion matrices (true
 rows, predicted columns), the exact data-access indices/hashes, teacher identity,
 source/config snapshots and Git/device provenance. Selection uses best overall
 validation accuracy, earliest tie. Omitted-class metrics are taken at that same
-checkpoint, not selected independently. All results stay debug/preliminary and
-single-seed; no official test examples are evaluated.
+checkpoint, not selected independently. Each run uses one student seed and
+produces debug/preliminary results. The official test set is not evaluated.
 
 Plot saved results with a Python interpreter that already has matplotlib:
 
@@ -225,3 +240,5 @@ Local artifacts: `outputs/mnist-study-pilot-s42-20261106T205527359355-0500/` (ta
 The source was main-base `88f073d` plus the uncommitted MNIST files captured
 in that run; HEAD alone does not reproduce it. Historical pilots/checkpoints
 remain unchanged. Official test data has not been evaluated.
+
+The [multi-seed preliminary results](../../results/mnist_temperature_and_missing_class.pdf) combine this pilot with student seeds 43 and 44, using the same teacher checkpoint and validation split.

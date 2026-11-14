@@ -143,23 +143,50 @@ def test_teacher_reuse_rechecks_checkpoint_and_data_access(setup_study, monkeypa
     # Produce baseline metadata using the existing entry point and the same split.
     monkeypatch.setattr(study.pilot, "load_mnist_datasets", study.load_mnist_datasets)
     base_path = load_config(path)["base_config"]
-    teacher_group, _ = study.pilot.run(base_path, methods=["student", "teacher"])
+    teacher_group, baseline = study.pilot.run(base_path, methods=["student", "teacher"])
+    teacher_seed = base["seed"]
+    student_seed = teacher_seed + 1
+    base["seed"] = student_seed
+    Path(base_path).write_text(yaml.safe_dump(base))
+    with pytest.raises(ValueError, match="Teacher baseline seed"):
+        study.run(path, teacher_run=teacher_group)
+    with pytest.raises(ValueError, match="Teacher baseline seed"):
+        study.run(path, teacher_run=teacher_group, teacher_seed=student_seed)
+
+    teacher_config = teacher_group / "teacher/resolved_config.json"
+    original_config = teacher_config.read_bytes()
+    metadata = json.loads(original_config)
+    metadata["seed"] = student_seed
+    teacher_config.write_text(json.dumps(metadata))
+    with pytest.raises(ValueError, match="Teacher checkpoint seed"):
+        study.run(path, teacher_run=teacher_group, teacher_seed=student_seed)
+    teacher_config.write_bytes(original_config)
+
     original = (teacher_group / "data_indices.json").read_bytes()
-    new_group, summary = study.run(path, teacher_run=teacher_group, stages=["missing_class"])
+    new_group, summary = study.run(
+        path, teacher_run=teacher_group, teacher_seed=teacher_seed, stages=["missing_class"],
+    )
     assert [row["method"] for row in summary["results"]] == ["missing_ce", "missing_kd"]
     assert not (new_group / "teacher").exists()
     assert summary["teacher_run"] == str(teacher_group)
+    assert summary["teacher_seed"] == teacher_seed and summary["student_seed"] == student_seed
+    assert not summary["single_training_seed"]
+    assert summary["student_initializations_match"]
+    assert summary["teacher_checkpoint_sha256"] == baseline["results"][1]["checkpoint_sha256"]
+    assert summary["results"][0]["initial_state_sha256"] != baseline["results"][0]["initial_state_sha256"]
+    kd_config = json.loads((new_group / "missing_kd/resolved_config.json").read_text())
+    assert kd_config["teacher_seed"] == teacher_seed and kd_config["seed"] == student_seed
     indices = json.loads(original)
     indices["train_source_indices"] = list(reversed(indices["train_source_indices"]))
     (teacher_group / "data_indices.json").write_text(json.dumps(indices))
     with pytest.raises(ValueError, match="data access"):
-        study.run(path, teacher_run=teacher_group)
+        study.run(path, teacher_run=teacher_group, teacher_seed=teacher_seed)
     (teacher_group / "data_indices.json").write_bytes(original)
     checkpoint = summary["teacher"]["checkpoint_path"]
     with open(checkpoint, "ab") as stream:
         stream.write(b"corrupted")
     with pytest.raises(ValueError, match="checksum"):
-        study.run(path, teacher_run=teacher_group)
+        study.run(path, teacher_run=teacher_group, teacher_seed=teacher_seed)
 
 
 def test_formal_base_is_rejected_before_data_access(setup_study, monkeypatch):
