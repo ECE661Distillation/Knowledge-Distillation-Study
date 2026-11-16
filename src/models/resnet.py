@@ -3,22 +3,43 @@
 Unlike the reference's feature-distillation API, forward returns only raw logits.
 State-dict names/shapes match its basic-block resnet8x4/resnet32x4 models.
 """
+import torch
 from torch import nn
+from torch.nn import functional as F
+
+
+class _BatchNorm2d(nn.BatchNorm2d):
+    def forward(self, inputs):
+        if inputs.device.type != "tpu" or not self.training or not self.track_running_stats:
+            return super().forward(inputs)
+
+        # Some TorchTPU kernels normalize correctly but leave the running buffers stale.
+        # Use the regular training operation without buffers, then update them explicitly.
+        output = F.batch_norm(inputs, None, None, self.weight, self.bias, True, 0.0, self.eps)
+        with torch.no_grad():
+            self.num_batches_tracked.add_(1)
+            momentum = self.momentum
+            if momentum is None:
+                momentum = 1.0 / float(self.num_batches_tracked)
+            variance, mean = torch.var_mean(inputs, dim=(0, 2, 3), correction=1)
+            self.running_mean.lerp_(mean, momentum)
+            self.running_var.lerp_(variance, momentum)
+        return output
 
 
 class BasicBlock(nn.Module):
     def __init__(self, in_channels, channels, stride=1):
         super().__init__()
         self.conv1 = nn.Conv2d(in_channels, channels, 3, stride, 1, bias=False)
-        self.bn1 = nn.BatchNorm2d(channels)
+        self.bn1 = _BatchNorm2d(channels)
         self.relu = nn.ReLU(inplace=True)
         self.conv2 = nn.Conv2d(channels, channels, 3, padding=1, bias=False)
-        self.bn2 = nn.BatchNorm2d(channels)
+        self.bn2 = _BatchNorm2d(channels)
         self.downsample = None
         if stride != 1 or in_channels != channels:
             self.downsample = nn.Sequential(
                 nn.Conv2d(in_channels, channels, 1, stride, bias=False),
-                nn.BatchNorm2d(channels),
+                _BatchNorm2d(channels),
             )
 
     def forward(self, inputs):
@@ -35,7 +56,7 @@ class CifarResNetX4(nn.Module):
             raise ValueError("This project currently supports x4 depths 8 and 32")
         blocks = (depth - 2) // 6
         self.conv1 = nn.Conv2d(3, 32, 3, padding=1, bias=False)
-        self.bn1 = nn.BatchNorm2d(32)
+        self.bn1 = _BatchNorm2d(32)
         self.relu = nn.ReLU(inplace=True)
         self.layer1 = self._stage(32, 64, blocks, stride=1)
         self.layer2 = self._stage(64, 128, blocks, stride=2)
