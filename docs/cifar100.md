@@ -11,6 +11,7 @@ DZH 负责教师/学生 CE 基线、KD、完整 DKD与教师共享；NK 负责 T
 | [baseline_agreed_s42.yaml](../configs/cifar100/baseline_agreed_s42.yaml) | 2026-11-06 用户确认已与 NK 共同同意，授权本机依次启动 seed-42 Teacher CE / Student CE 各 240 轮；数值与候选相同，仅状态及输出目录不同 |
 | [kd_table1_candidate.yaml](../configs/cifar100/kd_table1_candidate.yaml) | 与 NK PR #9 相同的 Table 1 KD 候选；CE/KD=1/1、20 轮预热 |
 | [dkd_reference.yaml](../configs/cifar100/dkd_reference.yaml) | 已补齐与 CE 候选相同的首个 seed、划分、设备和日程；完整 DKD，仍为 provisional，教师路径待交接 |
+| [kd_table1_agreed_s42_tpu.yaml](../configs/cifar100/kd_table1_agreed_s42_tpu.yaml)、[full_dkd_agreed_s42_tpu.yaml](../configs/cifar100/full_dkd_agreed_s42_tpu.yaml) | 已确认的 seed-42 TPU 正式配置，使用同一教师和固定划分 |
 | [kd_reference.yaml](../configs/cifar100/kd_reference.yaml) | 单独保留的 0.1 CE + 0.9 KD、无预热模板；不是 Table 1 对照 |
 | [baseline_pilot.yaml](../configs/cifar100/baseline_pilot.yaml)、[baseline_runtime_check.yaml](../configs/cifar100/baseline_runtime_check.yaml)、[student_development.yaml](../configs/cifar100/student_development.yaml) | 小批量/完整单轮/三轮开发检查，均不是正式基线 |
 | [模型](../src/models/resnet.py)、[数据](../src/data/cifar100.py)、[损失组合](../src/losses/objective.py) | ResNet-32x4/8x4、固定划分及 CE/KD/DKD/分量目标 |
@@ -23,7 +24,7 @@ DZH 负责教师/学生 CE 基线、KD、完整 DKD与教师共享；NK 负责 T
 ## 第二周：DZH 与 NK 的对接
 
 按 [NK 的第二周计划及配置提案（PR #9）](https://github.com/ECE661Distillation/Knowledge-Distillation-Study/pull/9)
-准备。2026-11-07，DZH 已完成配置对齐、教师验收入口、集成检查及首个 seed 的教师/学生 CE 完整训练，最佳模型通过完整验证集复算。教师质量门槛尚未共同约定，实际共享及接收方验收仍待 NK/DZH 确认；技术复核通过不等于已获教师质量批准。
+准备。2026-11-07，DZH 完成了配置对齐、教师验收入口、集成检查及首个 seed 的教师/学生 CE 完整训练，最佳模型通过完整验证集复算。以下待审查项记录的是 11 月 7 日的状态。[首轮验收与蒸馏结果](#首轮正式蒸馏-seed-42)。
 本分支已从 main 集成 NK 的 PR #9 与 YYP 的 PR #11。Table 1 KD 文件沿用 NK 的原文件，CIFAR-10 与 TCKD/NCKD 候选、路线图及消融定义保持主分支版本。
 
 共同协议提案：ResNet-32x4 → ResNet-8x4；固定分层 45k/5k、split seed 42；
@@ -134,9 +135,36 @@ best.pt 均位于各自较早的运行目录，不能仅打包续跑目录。
 
 本地技术复核、连续曲线、暂存 KD/DKD 配置与交接包存于 ignored
 `outputs/dzh-week2-20261106/formal-ce-s42/`；不提交权重、原始日志或机器绝对路径。
-交接包包括实际最佳教师、未改写的最终 manifest、两个来源目录的 config/split/metadata/environment/曲线及最终 summary，
-逐文件校验已通过，尚未上传或发送。接收端须将 checkpoint/manifest 参数指向解包后的实际文件，
-不改写原 manifest 的发送方路径；正式教师资格仍需共同门槛和 NK 接收验收。
+交接包包括实际最佳教师、未改写的最终 manifest、两个来源目录的 config/split/metadata/environment/曲线及最终 summary。
+接收端将 checkpoint/manifest 参数指向解包后的实际文件，并保留原 manifest 的发送方路径。
+教师交接包已在 [PR #10 的交接记录](https://github.com/ECE661Distillation/Knowledge-Distillation-Study/pull/10#issuecomment-6863482471) 分享。
+
+## 首轮正式蒸馏 Seed 42
+
+2026-11-16，Classical KD 和 Full DKD 各完成 240 轮。两组共用已验收的 ResNet-32×4 教师、ResNet-8×4 学生架构和固定的 45,000/5,000 训练与验证划分。Classical KD 使用 CE/KD 权重 1/1，Full DKD 使用 CE/TCKD/NCKD 权重 1/1/8。两组的温度均为 4，蒸馏权重均线性预热 20 轮。
+
+| 学生条件 | 设备 | 最佳轮次 | 最佳验证准确率 | 最佳轮次验证 CE | 第 240 轮验证准确率 | 相比 Student CE |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Student CE | MPS | 189 | 71.50% | 1.11316544 | 70.40% | — |
+| Classical KD | v6e-1 TPU | 184 | 73.80% | 1.10189028 | 73.44% | +2.30 pp |
+| Full DKD | v6e-1 TPU | 222 | 75.40% | 0.97464336 | 74.94% | +3.90 pp |
+
+重新加载两组最佳权重后，在同一 TPU 上完整复算 5,000 张验证图，准确率和验证 CE 均与记录一致。教师同机复算为 78.52%。Full DKD 在这个 seed 下比 Classical KD 高 1.60 个百分点。CE 基线来自 MPS，表中差值为单种子验证集对比。
+
+[正式结果 CSV](../results/cifar100_kd_dkd_validation_s42_20261116.csv) · [三组逐轮指标](../results/cifar100_student_curves_s42_20261116.csv) · [验证曲线](../results/cifar100_student_curves_s42_20261116.png)。
+
+- 两组使用干净训练提交 `83e2debd91389226898f0ba125698bdf1b50a80a`，训练实现 SHA-256 为 `d6fd820096c3da2df180c008cedb2b1183efc5d6131da8877038a7397e871938`。
+- 环境为 Python 3.12、PyTorch 2.14.1+cpu、TorchVision 0.29.1+cpu、TorchTPU 0.2.0、libtpu 0.0.52。训练为单芯片 float32，矩阵乘法精度 `highest`，无 AMP。
+- 两组验证共用本页记录的教师权重、原始 manifest 和划分 SHA。Classical KD 最佳权重 SHA-256 为 `84cf38016ff48c257558a2a48216bbb47492f022efc1d65d32ca9908bae1e41b`，Full DKD 为 `51aa115aa15a551f3ff2c5e133bffd49153bff2f53315d9e1b41c953aaff6c58`。
+- 两组的权重、逐轮原始日志、逐运行配置和复算记录保存在课程组存储的 `/mnt/group/cifar100-dzh-kd-dkd-s42/`。运行 ID 对照正式结果 CSV。表中准确率均来自固定验证集，官方测试集留待最终评估。
+
+复现时，从仓库根目录运行。将已验收教师的 `best.pt` 和原始 `teacher_manifest.json` 放入
+`checkpoints/cifar100/teacher-s42/`，并按本页校验。两个 YAML 使用仓库相对路径，可以在新机器上启动同一协议的运行。
+
+```sh
+python -m scripts.run_cifar100 --config configs/cifar100/kd_table1_agreed_s42_tpu.yaml --role student
+python -m scripts.run_cifar100 --config configs/cifar100/full_dkd_agreed_s42_tpu.yaml --role student
+```
 
 ## 损失约定
 
@@ -172,15 +200,10 @@ python -m scripts.run_cifar100 --config configs/cifar100/dkd_reference.yaml --ro
 
 当前只支持单设备，无混合精度/分布式实现。CUDA 必须在已获准的目标设备用 [cuda_smoke.yaml](../configs/cifar100/cuda_smoke.yaml) 预检；不能把 MPS 速度换算成云费用。TPU 使用下述独立试跑入口。API、远程 GPU/TPU、持久化存储与停机预算需先确认；训练脚本不管理云账单。
 
-## 课程 TPU 的有界试跑
+## 课程 TPU 实机检查
 
-用户已批准先用课程单芯片 v6e-1 的 1–2 小时试跑做兼容性与计时验证。
-本次按默认 Flex-start 申请两小时，报价 $1.35/h、预留上限 $2.70；不自动延长，结束需停止会话。
-三次申请均由课程服务报告分配失败，未取得 TPU，记录的运行费用为 $0；
-具体容量/配额/排队根因未获底层日志确认。用户随后选择继续使用本地算力，不再申请 TPU。
-以下代码保留为实验性适配，未通过 TPU 实机兼容性或速度验证。
-报价取决于课程后台，不能把该价格当作其他云账户价格或把 Mac 耗时当作 TPU 耗时。
-key 只用于课程服务，不能加入源码、配置、报告或 Git；SSH 私钥及原始试跑记录留在 ignored outputs。
+11 月 6 日的三次申请均未分配到 TPU。11 月 15–16 日在 `europe-west4-a` 的 Flex-start v6e-1
+完成了 CPU 对照、断点测试、计时以及上述两组正式实验。课程 TPU 的报价与容量以课程服务返回为准。
 
 设备必须显式设为 tpu，使用独立 Linux/TorchTPU 环境；auto 不会选择 TPU，也不会在 TPU 出错时退回 CPU。
 参考 [TorchTPU 安装](https://torchtpu.readthedocs.io/en/latest/get_started_on_a_vm/)、
@@ -188,6 +211,14 @@ key 只用于课程服务，不能加入源码、配置、报告或 Git；SSH �
 [数值精度](https://torchtpu.readthedocs.io/en/latest/numerical_precision/)。
 TorchTPU 对 float32 的默认 MXU 精度可能低于本项目约定，因此显式使用 highest，保持 float32、无 AMP，记录实际包版本。
 硬件、软件和实现指纹的改变必须记录，不能拼接旧 MPS 曲线。运行中的本地教师继续使用其冻结副本。
+
+在 TPU VM 的 Python 3.12 虚拟环境中，以下命令使用首轮实验的核心依赖版本。
+
+```sh
+python -m pip install torch==2.14.1 torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt torch_tpu==0.2.0 libtpu==0.0.52
+python -m pip check
+```
 
 先用 [tpu_smoke.yaml](../configs/cifar100/tpu_smoke.yaml) 做两批接线，或运行
 [完整试跑检查](../scripts/check_cifar100_tpu.py)：
@@ -198,7 +229,9 @@ python -m scripts.check_cifar100_tpu --download \
 ```
 
 检查入口按固定容差比较 CPU/TPU 五种目标的损失与学生梯度、两种 ResNet 输出、学生模型梯度，
-并验证 TPU RNG/SGD 检查点恢复及 CPU 可移植保存。只有这些检查通过才继续实际数据计时。
+并验证学生 BatchNorm 训练后的运行统计量、推理输出、TPU RNG/SGD 检查点恢复和 CPU 可移植保存。
+实机发现 TorchTPU 的训练归一化输出和梯度能够通过对照，而部分 BatchNorm 运行统计量停留在初始值。
+ResNet 在 TPU 训练时显式更新这些统计量，使用与 PyTorch 一致的无偏方差和动量；冻结教师走评估路径。
 沿用 45k/5k、split SHA、seed 42、batch 64、优化器和损失系数；不读官方测试集，不改变损失公式。
 计时使用两批 pilot 教师，再对 CE/KD/DKD 各做两轮 development：第一轮包含首次编译，第二轮用于稳态外推。
 该教师无研究质量资格，所有结果均非正式；不能据此比较方法精度或代替后续完整教师。

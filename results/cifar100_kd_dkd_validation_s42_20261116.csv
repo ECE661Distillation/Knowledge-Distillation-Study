@@ -1,0 +1,3 @@
+run_id,dataset,method,seed,student_fraction,accuracy,parameters,flops,config_path,git_commit,teacher_sha256
+cifar100-student-kd-baseline-s42-20261116T035918692312Z,cifar100,kd,42,1.0,0.7380,1233540,354142208,configs/cifar100/kd_table1_agreed_s42_tpu.yaml,83e2debd91389226898f0ba125698bdf1b50a80a,a2ef1dd64b35c63ed98ae58e1d98162f2713a9e27e1b85b21f8113c23cd45929
+cifar100-student-dkd-baseline-s42-20261116T060217570977Z,cifar100,dkd,42,1.0,0.7540,1233540,354142208,configs/cifar100/full_dkd_agreed_s42_tpu.yaml,83e2debd91389226898f0ba125698bdf1b50a80a,a2ef1dd64b35c63ed98ae58e1d98162f2713a9e27e1b85b21f8113c23cd45929

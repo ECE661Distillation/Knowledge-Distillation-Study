@@ -76,6 +76,20 @@ def parity(device, output):
                 torch.testing.assert_close(right_gradient, left.grad, rtol=1e-3, atol=1e-4)
                 maximum = max(maximum, (right_gradient - left.grad).abs().max().item())
             models[factory.__name__]["gradient_max_abs_error"] = maximum
+            # A TPU kernel can match the training output and gradients while
+            # leaving BatchNorm buffers unchanged for evaluation.
+            tpu_buffers = dict(tpu.named_buffers())
+            for name, reference_buffer in cpu.named_buffers():
+                torch.testing.assert_close(
+                    tpu_buffers[name].cpu(), reference_buffer, rtol=1e-4, atol=1e-5, msg=name
+                )
+            cpu.eval()
+            tpu.eval()
+            with torch.no_grad():
+                torch.testing.assert_close(
+                    tpu(images.to(device)).cpu(), cpu(images), rtol=1e-3, atol=1e-4
+                )
+            models[factory.__name__]["post_training_batchnorm_buffers"] = len(tpu_buffers)
         del cpu, tpu
 
     model = torch.nn.Linear(4, 100).to(device)
