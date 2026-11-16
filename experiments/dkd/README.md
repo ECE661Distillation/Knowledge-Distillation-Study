@@ -76,3 +76,30 @@ initialization/shuffle seeds and the same complete CE teacher checkpoint/manifes
 for KD, TCKD, NCKD and Full DKD. No pilot teacher or test-set tuning. Logs/weights
 stay local. Existing runs retain their original configs; do not relabel historical
 β=8 runs as unit-weight Table 1 NCKD or bypass resume configuration checks.
+
+
+## CIFAR-100 component results (seed 42)
+
+Both students completed 240 epochs on the same v6e-1 TPU with the same frozen
+ResNet-32x4 teacher and 45,000/5,000 split. Each objective uses CE plus one
+unit-weight component, with T=4 and 20 epochs of linear distillation warmup.
+Best checkpoints are selected on validation accuracy.
+
+| Condition | Best epoch | Best validation accuracy | Epoch 240 accuracy | MPS reload accuracy |
+| --- | ---: | ---: | ---: | ---: |
+| TCKD-only | 161 | 67.74% | 67.14% | 67.74% |
+| NCKD-only | 188 | 73.70% | 73.52% | 73.70% |
+
+NCKD-only led TCKD-only by 5.96 percentage points in this single-seed validation
+comparison. The CE baseline used MPS, so device differences limit direct
+comparison to CE. The official test set was not evaluated.
+
+The run used base commit `1f0200786c6fb720aba36782bcdd0801a78eabf8` plus the
+BatchNorm buffer-update patch retained as `batchnorm.patch` in group storage
+`/mnt/group/cifar100-bn-fixed-s42-ff753780`. Patch SHA-256
+`a4eb18fffceee47cf3e815d34c1b270cbb8d5fe383e0f8a40ba4790475ea34d4`.
+Training-code SHA-256 `dd81b6eb28f33333b194dd93d0c4d1f012d127e06b9f3e3812e98c25dbf73a30`.
+That directory also holds the exact configs, original metrics and checkpoints.
+Earlier TPU runs with stale BatchNorm statistics are excluded.
+
+[Result CSV](../../results/cifar100_ablation_validation_s42_20261115.csv)
