@@ -98,13 +98,19 @@ def _write_csv(path, rows):
         writer.writerows(rows)
 
 
-def run(config_path="configs/mnist/study_debug.yaml", *, teacher_run=None, stages=None):
+def run(config_path="configs/mnist/study_debug.yaml", *, teacher_run=None, teacher_seed=None, stages=None):
     config_path = pilot._path(config_path)
     study = load_config(config_path)
     _validate(study)
     base_path = pilot._path(study["base_config"])
     config = load_config(base_path)
     pilot._validate(config)
+    if teacher_seed is not None and (
+        teacher_run is None or type(teacher_seed) is not int or teacher_seed < 0
+    ):
+        raise ValueError("teacher_seed must be a nonnegative integer and requires teacher_run")
+    student_seed = config["seed"]
+    teacher_seed = student_seed if teacher_seed is None else teacher_seed
     stages = list(["temperature", "missing_class"] if stages is None else stages)
     if not stages or len(set(stages)) != len(stages) or set(stages) - {"temperature", "missing_class"}:
         raise ValueError("stages must contain temperature and/or missing_class without duplicates")
@@ -132,7 +138,9 @@ def run(config_path="configs/mnist/study_debug.yaml", *, teacher_run=None, stage
         teacher = teacher_result = None
         if teacher_run is not None:
             teacher_run = pilot._path(teacher_run)
-            teacher, teacher_result, _historical_student = pilot._load_teacher_run(teacher_run, config)
+            teacher, teacher_result, _historical_student = pilot._load_teacher_run(
+                teacher_run, config, teacher_seed=teacher_seed,
+            )
             old_indices = json.loads((teacher_run / "data_indices.json").read_text())
             if old_indices["train_source_indices"] != list(train.indices) or old_indices[
                 "validation_source_indices"
@@ -178,6 +186,7 @@ def run(config_path="configs/mnist/study_debug.yaml", *, teacher_run=None, stage
             "base_config_sha256": pilot._file_sha256(base_path), "python": platform.python_version(),
             "torch": str(torch.__version__), "device": "cpu", "cpu_threads": config["cpu_threads"],
             "stages": stages, "formal_result": False,
+            "teacher_seed": teacher_seed, "student_seed": student_seed,
         })
         if teacher is None:
             teacher, teacher_result = pilot._run_method("teacher", train, validation, config, group, checkpoints)
@@ -205,7 +214,8 @@ def run(config_path="configs/mnist/study_debug.yaml", *, teacher_run=None, stage
                            student_data_sha256=_digest(list(training_set.indices)),
                            teacher_data_sha256=access["full_train_sha256"])
             if temperature is not None:
-                current.update(teacher_checkpoint_sha256=teacher_result["checkpoint_sha256"],
+                current.update(teacher_seed=teacher_seed,
+                               teacher_checkpoint_sha256=teacher_result["checkpoint_sha256"],
                                teacher_run=str(teacher_run or group))
             model, result = pilot._run_method(name, training_set, validation, current, group, checkpoints,
                                               teacher if temperature is not None else None)
@@ -246,7 +256,8 @@ def run(config_path="configs/mnist/study_debug.yaml", *, teacher_run=None, stage
         summary = {
             "purpose": config["purpose"], "formal_result": False,
             "result_classification": "preliminary" if config["purpose"] == "pilot" else "debug",
-            "official_test_evaluated": False, "single_training_seed": True, "seed": config["seed"],
+            "official_test_evaluated": False, "single_training_seed": teacher_seed == student_seed,
+            "seed": student_seed, "teacher_seed": teacher_seed, "student_seed": student_seed,
             "stages": stages, "omitted_class": digit, "validation_examples": len(validation),
             "teacher_run": str(teacher_run or group), "teacher": teacher_result,
             "teacher_checkpoint_sha256": teacher_result["checkpoint_sha256"],
@@ -266,6 +277,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/mnist/study_debug.yaml")
     parser.add_argument("--teacher-run", help="Verified baseline run; otherwise train one new teacher")
+    parser.add_argument("--teacher-seed", type=int,
+                        help="Expected training seed of --teacher-run, defaults to the configured student seed")
     parser.add_argument("--stages", nargs="+", choices=["temperature", "missing_class"])
     args = parser.parse_args()
-    run(args.config, teacher_run=args.teacher_run, stages=args.stages)
+    run(args.config, teacher_run=args.teacher_run, teacher_seed=args.teacher_seed, stages=args.stages)

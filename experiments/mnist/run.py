@@ -264,7 +264,7 @@ def _run_method(method, train, validation, config, group, checkpoint_root, teach
     return restored, result
 
 
-def _load_teacher_run(directory, config):
+def _load_teacher_run(directory, config, *, teacher_seed=None):
     directory = Path(directory)
     summary = json.loads((directory / "summary.json").read_text())
     if summary.get("formal_result") is not False:
@@ -279,14 +279,21 @@ def _load_teacher_run(directory, config):
     if _file_sha256(path) != teacher_result["checkpoint_sha256"]:
         raise ValueError("Teacher checkpoint checksum mismatch")
     saved_config = json.loads((directory / "teacher/resolved_config.json").read_text())
-    for key in ("dataset", "model", "seed", "training"):
+    for key in ("dataset", "model", "training"):
         if saved_config[key] != config[key]:
             raise ValueError(f"Teacher baseline configuration differs: {key}")
+    expected_seed = config["seed"] if teacher_seed is None else teacher_seed
+    saved_seed = saved_config.get("seed")
+    if type(saved_seed) is not int or saved_seed != expected_seed:
+        raise ValueError(f"Teacher baseline seed is {saved_seed!r}, expected {expected_seed}")
     current_split = json.loads(_path(config["dataset"]["split_manifest"]).read_text())["sha256"]
     if saved_config["split_sha256"] != current_split:
         raise ValueError("Teacher baseline split fingerprint differs")
     teacher = MNISTTeacher(config["model"]["teacher_dropout"])
-    load_checkpoint(path, teacher)
+    checkpoint_config = load_checkpoint(path, teacher)
+    checkpoint_seed = checkpoint_config.get("seed")
+    if type(checkpoint_seed) is not int or checkpoint_seed != saved_seed:
+        raise ValueError("Teacher checkpoint seed differs from the saved training configuration")
     teacher.eval()
     return teacher, teacher_result, results["student"]
 
