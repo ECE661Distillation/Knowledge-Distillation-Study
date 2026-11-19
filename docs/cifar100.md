@@ -9,6 +9,7 @@ DZH 负责教师/学生 CE 基线、KD、完整 DKD与教师共享；NK 负责 T
 | [baseline_reference.yaml](../configs/cifar100/baseline_reference.yaml) | 缺省参数的 CE 模板；补齐并确认后才可用于正式运行 |
 | [baseline_candidate.yaml](../configs/cifar100/baseline_candidate.yaml) | CE 候选配置，status: provisional；须与所有正式训练参数一起由团队确认 |
 | [baseline_agreed_s42.yaml](../configs/cifar100/baseline_agreed_s42.yaml) | 2026-11-06 用户确认已与 NK 共同同意，授权本机依次启动 seed-42 Teacher CE / Student CE 各 240 轮；数值与候选相同，仅状态及输出目录不同 |
+| [student_ce_agreed_s42_tpu.yaml](../configs/cifar100/student_ce_agreed_s42_tpu.yaml) | 第四周独立 Student CE 复跑，seed 42，单芯片 TPU，240 轮 |
 | [kd_table1_candidate.yaml](../configs/cifar100/kd_table1_candidate.yaml) | 与 NK PR #9 相同的 Table 1 KD 候选；CE/KD=1/1、20 轮预热 |
 | [dkd_reference.yaml](../configs/cifar100/dkd_reference.yaml) | 已补齐与 CE 候选相同的首个 seed、划分、设备和日程；完整 DKD，仍为 provisional，教师路径待交接 |
 | [kd_table1_agreed_s42_tpu.yaml](../configs/cifar100/kd_table1_agreed_s42_tpu.yaml)、[full_dkd_agreed_s42_tpu.yaml](../configs/cifar100/full_dkd_agreed_s42_tpu.yaml) | 已确认的 seed-42 TPU 正式配置，使用同一教师和固定划分 |
@@ -164,6 +165,40 @@ best.pt 均位于各自较早的运行目录，不能仅打包续跑目录。
 ```sh
 python -m scripts.run_cifar100 --config configs/cifar100/kd_table1_agreed_s42_tpu.yaml --role student
 python -m scripts.run_cifar100 --config configs/cifar100/full_dkd_agreed_s42_tpu.yaml --role student
+```
+
+## 第四周 Student CE TPU 复跑
+
+2026-11-18，按 [#17](https://github.com/ECE661Distillation/Knowledge-Distillation-Study/issues/17)
+在 v6e-1 TPU 上完成 ResNet-8×4 Student CE 的 240 轮复跑。训练使用 seed 42、固定的
+45,000/5,000 划分（split seed 42）、batch size 64，以及与 Classical KD 和 Full DKD
+相同的 SGD、学习率日程和 TPU BatchNorm 修复。Student CE 从头训练，只使用标签和交叉熵。
+
+| 学生条件 | 最佳轮次 | 最佳验证准确率 | 第 240 轮验证准确率 | 相比 TPU Student CE |
+| --- | ---: | ---: | ---: | ---: |
+| Student CE | 195 | 72.12% | 71.34% | — |
+| Classical KD | 184 | 73.80% | 73.44% | +1.68 pp |
+| TCKD-only | 161 | 67.74% | 67.14% | −4.38 pp |
+| NCKD-only | 188 | 73.70% | 73.52% | +1.58 pp |
+| Full DKD | 222 | 75.40% | 74.94% | +3.28 pp |
+
+五组均在 v6e-1 TPU 上训练，表中是 seed 42 的固定验证集结果。两组分量消融来自
+[#16](https://github.com/ECE661Distillation/Knowledge-Distillation-Study/pull/16)，使用独立的
+训练代码指纹和 BatchNorm 补丁。四组蒸馏复用同一份冻结教师。官方测试集留待最终评估。
+
+Student CE 的最佳模型在同一 TPU 上复算了完整的 5,000 张验证图，准确率为 72.12%，
+验证交叉熵为 1.08109313。实际训练提交为 `83e2debd91389226898f0ba125698bdf1b50a80a`，
+训练实现 SHA-256 为 `d6fd820096c3da2df180c008cedb2b1183efc5d6131da8877038a7397e871938`。
+最佳权重 SHA-256 为 `5e4d70eafe5568fb7847fddfc35270ebf2693e51b9d77a9753fa6274c6257431`。
+课程组存储的 `/mnt/group/cifar100-dzh-student-ce-s42-tpu-20261118/` 保存了原始配置和日志、
+环境、检查点和复算记录。
+[验证结果 CSV](../results/cifar100_student_ce_validation_s42_20261118.csv) ·
+[240 轮指标 CSV](../results/cifar100_student_ce_curve_s42_20261118.csv)。
+
+在同一课程 TPU 环境中，从仓库根目录复跑。
+
+```sh
+python -m scripts.run_cifar100 --config configs/cifar100/student_ce_agreed_s42_tpu.yaml --role student
 ```
 
 ## 损失约定
