@@ -1,0 +1,8 @@
+student_data,objective,temperature,student_seeds,accuracy_mean_percent,accuracy_sample_sd_percent,digit2_mean_percent,digit2_sample_sd_percent
+full,ce,,42;43;44,98.13,0.09,,
+full,kd,1,42;43;44,98.26,0.13,,
+full,kd,4,42;43;44,98.33,0.12,,
+full,kd,8,42;43;44,98.22,0.08,,
+full,kd,20,42;43;44,98.23,0.01,,
+missing_digit_2,ce,,42;43;44,88.57,0.09,0,0
+missing_digit_2,kd,4,42;43;44,96.69,0.24,80.93,2.36

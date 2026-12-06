@@ -10,3 +10,16 @@ outputs/*
 !**/.gitkeep
 *.pt
 *.pth
+
+# Credentials, private keys, and LaTeX intermediates
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.aux
+*.log
+*.out
+*.synctex.gz
+report/report_overleaf.zip

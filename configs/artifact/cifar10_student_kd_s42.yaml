@@ -1,0 +1,50 @@
+# Archived completed-run settings; only machine-specific paths are relocated.
+status: agreed
+purpose: baseline
+seed: 42
+device: mps
+cpu_threads: 2
+dataset:
+  name: cifar10
+  root: data
+  student_fraction: 1.0
+  teacher_fraction: 1.0
+  validation_fraction: 0.1
+  split_seed: 42
+  preprocessing:
+    mean:
+    - 0.5
+    - 0.5
+    - 0.5
+    std:
+    - 0.5
+    - 0.5
+    - 0.5
+    augment: true
+model:
+  teacher: resnet20
+  student: resnet56
+training:
+  batch_size: 128
+  epochs: 200
+  optimizer:
+    name: sgd
+    learning_rate: 0.1
+    momentum: 0.9
+    weight_decay: 0.0001
+  scheduler:
+    name: multistep
+    milestones:
+    - 100
+    - 150
+    gamma: 0.1
+loss:
+  name: kd
+  ce_weight: 1.0
+  kd_weight: 1.0
+  temperature: 4.0
+  warmup_epochs: 0
+allow_unvalidated_teacher: false
+teacher_checkpoint: checkpoints/cifar10/teacher-s42/best.pt
+teacher_manifest: checkpoints/cifar10/teacher-s42/teacher_manifest.json
+output_directory: outputs/cifar10_student_kd_s42
