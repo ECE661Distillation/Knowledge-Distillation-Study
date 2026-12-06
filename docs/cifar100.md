@@ -1,5 +1,7 @@
 # CIFAR-100 协作与运行
 
+> Current artifact status: all five seed-42 student conditions are complete. Use the [result inventory](../results/README.md) and [root README](../README.md) for the final comparison and portable configs. Dated development/approval notes below describe historical stages; they are not outstanding tasks.
+
 DZH 负责教师/学生 CE 基线、KD、完整 DKD与教师共享；NK 负责 TCKD/NCKD 消融。复用同一套模型、划分、教师和训练循环，仅通过配置选择目标。
 
 ## 配置与接口入口

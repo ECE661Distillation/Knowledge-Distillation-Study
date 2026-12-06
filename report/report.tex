@@ -1,0 +1,170 @@
+\documentclass{article}
+\PassOptionsToPackage{numbers,sort&compress}{natbib}
+\usepackage[preprint]{neurips_2026}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,booktabs,graphicx,microtype}
+\usepackage[colorlinks=true,allcolors=blue]{hyperref}
+\usepackage{xurl}
+\title{Understanding Knowledge Transfer in Classical\\and Decoupled Knowledge Distillation}
+\author{Yanpei Yu \And Ke Ning \And Zhonghan Dai}
+\newcommand{\CE}{\mathcal{L}_{\mathrm{CE}}}
+\newcommand{\KD}{\mathcal{L}_{\mathrm{KD}}}
+\newcommand{\TCKD}{\mathcal{L}_{\mathrm{TCKD}}}
+\newcommand{\NCKD}{\mathcal{L}_{\mathrm{NCKD}}}
+\newcommand{\KL}{D_{\mathrm{KL}}}
+\begin{document}
+\maketitle
+\begin{center}\small ECE 661, Fall 2026 \quad | \quad Final Project Report\end{center}
+\begin{abstract}
+Knowledge distillation trains a student with both labels and a teacher's output distribution, but its benefit need not follow directly from teacher capacity. We study temperature, reversed teacher--student capacity, and the distinction between target-class and non-target-class knowledge. On MNIST, three student seeds with a fixed teacher show modest full-data gains; removing digit 2 from student training makes the benefit more pronounced: distillation attains $80.93\pm2.36\%$ accuracy on the omitted class, compared with $0\%$ for supervised students. On CIFAR-10, a smaller ResNet-20 teacher does not consistently improve a larger ResNet-56 student across two seeds. On CIFAR-100, a Table 1-style component comparison gives $67.74\%$ for target-class distillation and $73.70\%$ for non-target-class distillation; full decoupled distillation reaches $75.40\%$, versus $73.80\%$ for classical distillation. These validation results highlight the value of non-target relationships and show that the benefit of distillation depends on the training setting.
+\end{abstract}
+
+\section{Introduction}
+A hard label specifies the correct category but does not describe how an image relates to the remaining categories. Knowledge distillation (KD) adds a teacher's probability distribution to the student's training signal \cite{hinton}. This makes it possible to investigate both model compression and the information supplied by soft targets. A useful teacher may provide category relationships or a regularizing distribution, so greater teacher capacity alone does not establish that distillation will help \cite{yuan}.
+
+Our project asks three questions. First, how does temperature affect a small student's accuracy, and can a student learn about a class absent from its training images? Second, can a smaller teacher help a larger student under matched training conditions? Third, which part of a teacher's output distribution is useful: the probability of the target class, or relationships among the other classes? We examine these questions on MNIST, CIFAR-10, and CIFAR-100, respectively.
+
+Our contribution is a controlled empirical study rather than a new distillation algorithm. We implement paired supervised and distilled students, make loss coefficients explicit, and distinguish unit-weight component ablations from full decoupled knowledge distillation (DKD). We also validate stateful model behavior when moving training to TPU. Together, the three studies connect soft-target temperature, teacher capacity, and knowledge decomposition to observed student performance.
+
+\section{Related Work}
+Hinton et al. \cite{hinton} motivate softened output distributions as a way to transfer information beyond the correct label. We follow their MNIST teacher/student architecture pattern and omitted-digit experiment, while using our own training and validation protocol. Yuan et al. \cite{yuan} connect KD with label smoothing and show that capacity reversal can be useful. We test that possibility with CIFAR-style residual networks \cite{he}; our experiment is a selected investigation, not a reproduction of all their settings. Zhao et al. \cite{zhao} decompose classical KD into target-class knowledge distillation (TCKD) and non-target-class knowledge distillation (NCKD), and then decouple their weights. Our component comparison follows their Table 1 unit-weight objectives; full DKD is a separate condition with a larger NCKD coefficient. 
+
+\section{Methods}
+\subsection{Supervised Learning and Classical Distillation}
+For an input $x$ with label $y$, let the frozen teacher logits be $z^t$ and the student logits be $z^s$. At temperature $\tau>0$, their probabilities are $q_i=\operatorname{softmax}(z^t/\tau)_i$ and $p_i=\operatorname{softmax}(z^s/\tau)_i$. Cross-entropy uses the student's \emph{untempered} output,
+\begin{equation}
+ \CE=-\log\operatorname{softmax}(z^s)_y,\qquad
+ \KD=\tau^2\KL(q\Vert p)=\tau^2\sum_{i=1}^Cq_i\log\frac{q_i}{p_i}.
+\end{equation}
+The factor $\tau^2$ compensates for the temperature dependence of the distillation gradient. We average losses over each minibatch and apply this factor once. Teacher outputs are detached, and the teacher remains in evaluation mode throughout student training. At inference, only the student is required.
+
+On MNIST, the objective is $0.5\CE+0.5\KD$ for each temperature. On CIFAR-10, it is $\CE+\KD$ with $\tau=4$. These coefficient conventions differ deliberately; multiplying a loss by a constant changes its gradient scale at a fixed learning rate, so the conventions are recorded explicitly rather than treated as interchangeable.
+
+\subsection{Decomposing the Teacher Distribution}
+For the ground-truth class $y$, define binary distributions $b^t=(q_y,1-q_y)$ and $b^s=(p_y,1-p_y)$. For $i\ne y$, define conditional non-target probabilities $\hat q_i=q_i/(1-q_y)$ and $\hat p_i=p_i/(1-p_y)$. The two components are
+\begin{equation}
+ \TCKD=\tau^2\KL(b^t\Vert b^s),\qquad
+ \NCKD=\tau^2\KL(\hat q\Vert\hat p).
+\end{equation}
+To see the relationship to classical KD, substitute $q_i=(1-q_y)\hat q_i$ and $p_i=(1-p_y)\hat p_i$ into the non-target part of its KL divergence. The logarithm separates into a binary-mass term and a conditional-distribution term. Summing the latter over non-target classes gives
+\begin{equation}\label{eq:decomp}
+ \KD=\TCKD+(1-q_y)\NCKD.
+\end{equation}
+Equation~\ref{eq:decomp} holds \emph{per example}; the batch objective averages the weighted quantities. Classical KD therefore suppresses the non-target contribution when the teacher assigns high probability to the target. A sum of batch-averaged TCKD and unweighted NCKD is not classical KD.
+
+\subsection{Component Ablations and Full DKD}
+For CIFAR-100 we compare the objectives in Table~\ref{tab:objectives}. Each component uses $\tau=4$. Distillation is linearly warmed up using $w(e)=\min(e/20,1)$ for one-indexed epoch $e$; the CE coefficient stays at one. This warmup is applied to classical KD as well as the decoupled objectives.
+\begin{table}[ht]
+\centering\small
+\caption{CIFAR-100 training objectives. ``Only'' refers to the distillation component; labels remain available in every condition.}\label{tab:objectives}
+\begin{tabular}{ll}\toprule
+Condition & Student objective \\\midrule
+Student CE & $\CE$ \\
+Classical KD & $\CE+w(e)\KD$ \\
+TCKD-only (unit weight) & $\CE+w(e)\TCKD$ \\
+NCKD-only (unit weight) & $\CE+w(e)\NCKD$ \\
+Full DKD ($\alpha=1,\beta=8$) & $\CE+w(e)(\TCKD+8\NCKD)$ \\\bottomrule
+\end{tabular}
+\end{table}
+The first four conditions follow the objective design of Zhao et al.'s Table 1 \cite{zhao}, whose active loss weights, including CE, are one. Their supplementary implementation details support $\tau=4$ and a 20-epoch warmup. Full DKD retains $(\alpha,\beta)=(1,8)$ from the reference recipe \cite{mdistiller}. Comparing unit NCKD to full DKD changes both component inclusion and NCKD weight; it cannot isolate the effect of adding TCKD. Our loss implementation excludes the target logit exactly when forming the conditional distribution, instead of using the reference implementation's finite negative mask.
+
+\section{Experimental Design}
+\subsection{Data, Architectures, and Selection}
+We use stratified training/validation splits drawn entirely from the official training partitions: 54,000/6,000 for MNIST and 45,000/5,000 for each CIFAR dataset. Split seed 42 is fixed. All reported accuracies are measured on these held-out validation sets. Each student checkpoint is selected by best overall validation accuracy, using the earliest checkpoint in a tie. Omitted-class accuracy is measured at that same checkpoint, not maximized separately. 
+
+\begin{table}[ht]
+\centering\small
+\caption{Teacher/student architectures and inference cost. One multiply and one addition count as two FLOPs; the counts cover linear/convolutional arithmetic and exclude biases, normalization, activations, pooling, and data processing.}\label{tab:cost}
+\begin{tabular}{llrr}\toprule
+Dataset & Model & Parameters & FLOPs (M) \\\midrule
+MNIST & Teacher: MLP, $1200\!\times\!2$ & 2,395,210 & 4.786 \\
+ & Student: MLP, $300\!\times\!2$ & 328,810 & 0.656 \\
+CIFAR-10 & Teacher: ResNet-20 & 269,722 & 81.102 \\
+ & Student: ResNet-56 & 853,018 & 250.971 \\
+CIFAR-100 & Teacher: ResNet-32$\times$4 & 7,433,860 & 2,166.082 \\
+ & Student: ResNet-8$\times$4 & 1,233,540 & 354.142 \\\bottomrule
+\end{tabular}
+\end{table}
+The MNIST MLPs use ReLU; the teacher uses dropout probability 0.5 and the student has no dropout. Both retain ten output logits. CIFAR-10 uses CIFAR-style ResNets with 16/32/64 channels and Option-A shortcuts, rather than an ImageNet stem. CIFAR-100 uses the widened residual teacher/student pair from the DKD reference. KD does not change the student's inference architecture or parameter count.
+
+\subsection{Training Protocols and Paired Controls}
+\textbf{MNIST.} We train students for ten epochs with Adam, learning rate $10^{-3}$, batch size 128, no weight decay, and no learning-rate scheduler. Temperatures are $\{1,4,8,20\}$. Student seeds 42, 43, and 44 share the seed-42 teacher, which attains $98.43\%$ validation accuracy. Within a student seed, CE and KD share initialization and shuffle seeds. The omitted-class condition removes every digit-2 training image from the student set: 48,638 images remain, while validation contains all ten classes, including 596 digit-2 examples. The teacher sees all training classes. Full-data and restricted-data students receive 4,220 and 3,800 optimizer steps, respectively; comparisons therefore use the corresponding CE control, not the full-data CE student.
+
+\textbf{CIFAR-10.} Both ResNet-56 conditions train for 200 epochs with SGD, learning rate 0.1, momentum 0.9, weight decay $10^{-4}$, and batch size 128. The learning rate is multiplied by 0.1 after epochs 100 and 150. Training uses random crop with padding 4 and horizontal flip probability 0.5; validation has no random augmentation. Channel normalization uses mean/std 0.5. CE and KD match initialization, data split, augmentation and shuffle seeds, schedule, and checkpoint selection; student seeds are 42 and 43. Both use one frozen seed-42 ResNet-20 teacher ($91.90\%$ best validation accuracy). The 200-epoch implementation-based recipe \cite{resnetcode} gives 70,400 minibatch updates on our 45,000 examples. It is not the original ResNet paper's 64,000-update schedule \cite{he}.
+
+\textbf{CIFAR-100.} Teacher and students train for 240 epochs using SGD, learning rate 0.05, momentum 0.9, weight decay $5\times10^{-4}$, and batch size 64. Learning rate drops occur after epochs 150, 180, and 210. Training uses random crop with padding 4 and horizontal flip probability 0.5. Channel means are $(0.5071,0.4867,0.4408)$ and standard deviations $(0.2675,0.2565,0.2761)$. Seed 42, split indices, and the frozen teacher checkpoint are common to the distillation conditions. The teacher reaches $78.52\%$ validation accuracy. Our held-out split, best-checkpoint selection, and reduced number of training examples differ from the reference implementation, which uses the official test partition for evaluation \cite{mdistiller}. This defines our Table 1-style comparison.
+
+\section{Results}
+\subsection{MNIST: Temperature and Missing-Class Transfer}
+Table~\ref{tab:mnist} and Figure~\ref{fig:mnist} summarize the three student seeds. All reported dispersions are sample standard deviations across student seeds, conditional on the fixed teacher and split. The paired gain is computed within each seed before aggregation; rounding means separately can produce a slightly different displayed difference. The temperature study yields small gains, with $\tau=4$ having the highest mean. Its $+0.20$ percentage-point paired improvement is modest, and three seeds do not establish a general optimal temperature. Temperature 20 is neither the best nor substantially worse in this short training setting.
+\begin{table}[ht]
+\centering\small
+\caption{MNIST validation accuracy (\%), mean $\pm$ sample SD over student seeds 42--44. Gains are paired differences in percentage points. The two CE controls use different student training sets.}\label{tab:mnist}
+\begin{tabular}{llrr}\toprule
+Student data & Objective & Accuracy & Gain over matched CE \\\midrule
+Full & CE & $98.13\pm0.09$ & --- \\
+ & KD, $\tau=1$ & $98.26\pm0.13$ & $+0.12\pm0.06$ \\
+ & KD, $\tau=4$ & $98.33\pm0.12$ & $+0.20\pm0.15$ \\
+ & KD, $\tau=8$ & $98.22\pm0.08$ & $+0.09\pm0.13$ \\
+ & KD, $\tau=20$ & $98.23\pm0.01$ & $+0.09\pm0.10$ \\\midrule
+Digit 2 removed & CE & $88.57\pm0.09$ & --- \\
+ & KD, $\tau=4$ & $96.69\pm0.24$ & $+8.12\pm0.20$ \\\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[ht]
+\centering\includegraphics[width=.98\linewidth]{figures/mnist_summary.pdf}
+\caption{MNIST validation results with a fixed teacher. Error bars show sample SD over three student seeds. Panel (a) uses the full student training set; panel (b) evaluates digit 2 after removing every digit-2 image from student training. }\label{fig:mnist}
+\end{figure}
+In the restricted condition, directly trained students obtain $0\%$ digit-2 accuracy for all three seeds. Distilled students obtain $80.93\pm2.36\%$, with overall accuracy improving by $8.12\pm0.20$ points. Mean accuracy on the remaining nine digits is similar (CE: $98.34\%$; KD: $98.43\%$), so most of the overall improvement is attributable to the omitted digit. This is consistent with transfer through teacher responses to other-class images. The teacher supplies probabilities for all ten classes on the restricted transfer set, allowing the student to learn a digit-2 decision region without receiving digit-2 training images itself.
+
+\subsection{CIFAR-10: Reversing Capacity}
+\begin{table}[ht]
+\centering\small
+\caption{CIFAR-10 best validation accuracy (\%). One fixed ResNet-20 teacher supervises a larger ResNet-56 student.}\label{tab:c10}
+\begin{tabular}{lrrr}\toprule
+Student seed & CE & KD ($\tau=4$) & Paired gain (pp) \\\midrule
+42 & 93.36 & 93.28 & $-0.08$ \\
+43 & 93.50 & 93.56 & $+0.06$ \\\midrule
+Mean & 93.43 & 93.42 & $-0.01$ \\\bottomrule
+\end{tabular}
+\end{table}
+The larger student exceeds the smaller teacher's $91.90\%$ accuracy even without KD. Distillation changes accuracy by $-0.08$ and $+0.06$ points in the two seeds (Table~\ref{tab:c10}); the mean paired difference is $-0.01$ points, with sample SD approximately $0.10$. The sign changes across seeds, indicating that reverse distillation provides no consistent gain for this architecture pair and training recipe. Compared with the improvements reported by Yuan et al. \cite{yuan}, this result emphasizes the role of the particular teacher distribution and distillation settings. A smaller teacher can provide a useful training signal, but capacity reversal alone does not guarantee an improvement.
+
+\subsection{CIFAR-100: Knowledge Components and Decoupling}
+\begin{table}[ht]
+\centering\small
+\caption{CIFAR-100, student seed 42. All student rows use TPU training and the same 45,000/5,000 split. Best is validation-selected; last is epoch 240. }\label{tab:c100}
+\begin{tabular}{lrrrr}\toprule
+Condition & Best epoch & Best (\%) & Last (\%) & Gain vs. CE (pp) \\\midrule
+Student CE & 195 & 72.12 & 71.34 & --- \\
+Classical KD & 184 & 73.80 & 73.44 & $+1.68$ \\
+CE + unit TCKD & 161 & 67.74 & 67.14 & $-4.38$ \\
+CE + unit NCKD & 188 & 73.70 & 73.52 & $+1.58$ \\
+Full DKD ($1,8$) & 222 & 75.40 & 74.94 & $+3.28$ \\\bottomrule
+\end{tabular}
+\end{table}
+NCKD-only exceeds TCKD-only by 5.96 percentage points, whereas TCKD-only is below CE. This ordering agrees qualitatively with the ResNet-32$\times$4 to ResNet-8$\times$4 component comparison in Zhao et al. \cite{zhao}. It suggests that preserving relative probabilities among non-target classes is useful in this setting. NCKD-only and classical KD differ by only 0.10 points; one seed cannot establish their ordering. Full DKD leads classical KD by 1.60 points and has the best validation-selected and final-epoch accuracy among the students. Because full DKD increases the NCKD coefficient from one to eight, its advantage cannot be attributed solely to adding target-class information. A matched-$\beta$ ablation would be needed for that causal claim. 
+
+\section{Discussion}\label{sec:repro}
+The three experiments expose different roles of soft targets. On MNIST, the largest improvement occurs when hard labels omit a class from student training, while full-data temperature changes yield much smaller gains. On CIFAR-10, the larger student already outperforms its teacher and receives little additional benefit from the selected soft-target objective. On CIFAR-100, the strong NCKD result indicates that the teacher's distribution among incorrect classes supplies useful structure beyond the target probability. These findings connect the value of distillation to the information available to the student, rather than to teacher size alone.
+
+\paragraph{Reliable execution.} MNIST runs use CPU, CIFAR-10 uses Apple MPS, and all CIFAR-100 student conditions use v6e-1 TPU. TPU training required explicit BatchNorm running-statistic updates; we verified buffer changes and checkpoint reloads before collecting the reported results. Independent MPS evaluation reproduced the TCKD/NCKD checkpoint accuracies. Configurations, split indices, teacher identities, and run records are retained in the project repository and experiment artifacts.\footnote{Code and result tables: \url{https://github.com/ECE661Distillation/Knowledge-Distillation-Study}.}
+
+\paragraph{Scope and future work.} The MNIST and CIFAR-10 comparisons cover three and two student seeds, respectively, with fixed teachers and data splits; CIFAR-100 uses seed 42. The CIFAR-100 component runs and CE/KD/DKD runs use separately validated BatchNorm implementations. Further repetitions under one implementation would strengthen the five-way comparison. Evaluation uses validation-selected checkpoints throughout. Future work can extend the study to independent test data, additional teachers and seeds, and the proposed 50\% versus 100\% student-data comparison. A matched-$\beta$ experiment would help separate the effect of adding TCKD from increasing the NCKD weight.
+
+\paragraph{Team contributions.} Yanpei Yu led the MNIST baselines, temperature sweep, missing-class experiments, and per-class analysis. Ke Ning led CIFAR-10 reverse distillation and the CIFAR-100 TCKD/NCKD ablations. Zhonghan Dai led the CIFAR-100 teacher and supervised baseline, classical KD, full DKD, and teacher-checkpoint sharing. The project assigns code review, reproducibility checks, interpretation, and final report/poster preparation to all three members.
+
+\section{Conclusion}
+Our experiments show that KD behaves differently across capacity and data-access settings. On MNIST, full-data gains are small, while a teacher trained on all digits enables substantial recognition of a digit absent from student training images. A smaller CIFAR-10 teacher gives no consistent improvement to a larger student across the two tested seeds. On CIFAR-100, non-target-class distillation is substantially stronger than target-class-only distillation, and full DKD has the highest observed accuracy. Together, these results support studying the information and weighting of soft targets rather than assuming that a larger teacher guarantees a better student. The strongest benefit arises when the teacher provides information that is weakly represented or absent in the student's hard-label training signal.
+
+\clearpage
+\begin{thebibliography}{9}
+\bibitem{hinton} Geoffrey Hinton, Oriol Vinyals, and Jeff Dean. Distilling the knowledge in a neural network. \emph{arXiv:1503.02531}, 2015. \url{https://arxiv.org/abs/1503.02531}.
+\bibitem{yuan} Li Yuan, Francis E. H. Tay, Guilin Li, Tao Wang, and Jiashi Feng. Revisiting knowledge distillation via label smoothing regularization. In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, pages 3903--3911, 2020. \url{https://openaccess.thecvf.com/content_CVPR_2020/html/Yuan_Revisiting_Knowledge_Distillation_via_Label_Smoothing_Regularization_CVPR_2020_paper.html}.
+\bibitem{zhao} Borui Zhao, Quan Cui, Renjie Song, Yiyu Qiu, and Jiajun Liang. Decoupled knowledge distillation. In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, pages 11953--11962, 2022. \url{https://openaccess.thecvf.com/content/CVPR2022/html/Zhao_Decoupled_Knowledge_Distillation_CVPR_2022_paper.html}. Implementation details: supplementary material, Sections A.2 and A.4.
+\bibitem{he} Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun. Deep residual learning for image recognition. In \emph{Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR)}, pages 770--778, 2016. \url{https://arxiv.org/abs/1512.03385}.
+\bibitem{mdistiller} Megvii Research. \emph{mdistiller: official DKD implementation}. Reference snapshot \texttt{a08d46f}. CIFAR-100 ResNet-32$\times$4/ResNet-8$\times$4 configuration and dataset loader. \url{https://github.com/megvii-research/mdistiller/tree/a08d46f10d6102bd6e3f258ca5ac880b020ea259}. Accessed December 5, 2026.
+\bibitem{resnetcode} Yerlan Idelbayev. \emph{Proper ResNet implementation for CIFAR-10/CIFAR-100 in PyTorch}. Training recipe, snapshot \texttt{d5489e8}. \url{https://github.com/akamaster/pytorch_resnet_cifar10/tree/d5489e8995e81e91ce6b1d69dcc98ad579b0b153}. Accessed December 5, 2026.
+\end{thebibliography}
+\end{document}
