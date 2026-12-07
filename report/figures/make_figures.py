@@ -22,3 +22,19 @@ b.text(0,3,'0.00%',ha='center');b.text(1,87,'80.93%',ha='center',fontweight='bol
 for ax in axs:
  ax.grid(axis='y',color='#e6e9ec',lw=.6,zorder=0);ax.set_axisbelow(True);ax.tick_params(length=3,color='#89949c')
 fig.savefig(root/'mnist_summary.pdf',bbox_inches='tight');plt.close(fig)
+
+# CIFAR-100: best-checkpoint validation differences from the matched TPU CE.
+# Source: results/cifar100_*_validation_s42_202611*.csv; seed 42 only.
+fig,ax=plt.subplots(figsize=(6.4,2.25),layout='constrained')
+labels=['TCKD (unit weight)','NCKD (unit weight)','Classical KD','Full DKD (1, 8)']
+gains=[-4.38,1.58,1.68,3.28]
+for y,(v,c) in enumerate(zip(gains,['#b66045','#226e86','#226e86','#225740'])):
+ ax.plot([0,v],[y,y],color=c,lw=2.5,alpha=.6)
+ ax.scatter(v,y,s=42,color=c,zorder=3)
+ ax.text(v+(.16 if v>0 else -.16),y,f'{v:+.2f}',va='center',ha='left' if v>0 else 'right',fontweight='bold',fontsize=9)
+ax.axvline(0,color='#89949c',lw=1)
+ax.set(yticks=range(4),yticklabels=labels,xlim=(-5.3,4.2),ylim=(-.5,3.5),xlabel='Validation accuracy difference from CE (percentage points)')
+ax.invert_yaxis();ax.grid(axis='x',color='#e6e9ec',lw=.6);ax.set_axisbelow(True)
+ax.spines['left'].set_visible(False);ax.tick_params(axis='y',length=0)
+fig.savefig(root/'cifar100_gains.pdf',bbox_inches='tight')
+plt.close(fig)
